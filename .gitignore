@@ -1,0 +1,17 @@
+/out/
+/release/
+*.exe
+*.syso
+*.test
+*.prof
+*.log
+.env*
+node_modules/
+frontend/dist/
+frontend/.vite/
+frontend/test-results/
+frontend/playwright-report/
+internal/wsl/companion.bin
+.DS_Store
+*.local
+__pycache__/
