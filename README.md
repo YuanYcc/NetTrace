@@ -1,100 +1,337 @@
 <div align="center">
 
-<img src="build/windows/mark.png" alt="" width="72">
+<img src="build/windows/mark.png" width="88" alt="NetTrace">
 
 # NetTrace
 
-**浏览器能打开，为什么应用连不上？**
+### Your browser works. Why can't your app connect?
 
-对照 Windows 和 WSL 2、直连与代理，看看连接在哪一步出了问题。
+Open-source network diagnostics for Windows and WSL 2.
 
-[![检查](https://github.com/YuanYcc/NetTrace/actions/workflows/checks.yml/badge.svg)](https://github.com/YuanYcc/NetTrace/actions/workflows/checks.yml)
-[![WSL 2](https://github.com/YuanYcc/NetTrace/actions/workflows/wsl.yml/badge.svg)](https://github.com/YuanYcc/NetTrace/actions/workflows/wsl.yml)
-[![MIT](https://img.shields.io/badge/license-MIT-2563eb)](LICENSE)
+**Free · Local-first · No telemetry · No account required**
 
-### [下载 Windows 版 · x64](https://github.com/YuanYcc/NetTrace/releases/latest/download/NetTrace-windows-x64.exe)
+English | [简体中文](README.zh-CN.md)
 
-[Windows ARM64](https://github.com/YuanYcc/NetTrace/releases/latest/download/NetTrace-windows-arm64.exe) · [完整压缩包、Linux 命令行和校验值](https://github.com/YuanYcc/NetTrace/releases/latest) · [反馈问题](https://github.com/YuanYcc/NetTrace/issues)
+[![License](https://img.shields.io/github/license/YuanYcc/NetTrace)](LICENSE)
+[![Release](https://img.shields.io/github/v/release/YuanYcc/NetTrace)](https://github.com/YuanYcc/NetTrace/releases/latest)
+[![Build](https://github.com/YuanYcc/NetTrace/actions/workflows/checks.yml/badge.svg)](https://github.com/YuanYcc/NetTrace/actions)
+[![Platform](https://img.shields.io/badge/platform-Windows%2011%20%7C%20WSL%202-blue)](https://github.com/YuanYcc/NetTrace/releases/latest)
+
+### [⬇ Download for Windows](https://github.com/YuanYcc/NetTrace/releases/latest/download/NetTrace-windows-x64.exe)
+
+[Windows ARM64](https://github.com/YuanYcc/NetTrace/releases/latest/download/NetTrace-windows-arm64.exe) · [All Downloads](https://github.com/YuanYcc/NetTrace/releases/latest) · [Report an Issue](https://github.com/YuanYcc/NetTrace/issues)
 
 </div>
 
-![NetTrace 首页，可以选择 Codex、Claude Code、Git 或自定义服务](docs/images/start.png)
+---
 
-## 第一次用
+## The problem
 
-1. **下载后双击打开。** 大多数 Intel 和 AMD 电脑选 x64。骁龙等 Windows on Arm 电脑选 ARM64。不确定时看 Windows「设置 → 系统 → 系统信息 → 系统类型」。
-2. **选中出问题的应用。** 看报错中的域名，确认「目标服务」和应用实际访问的地址一致。浏览器情况选「能打开」「打不开」或「不确定」。
-3. **点「开始诊断」。** 看到重试提示后切回应用，重新连接一次。默认观测 8 秒，可在「诊断选项」里延长。问题发生在 WSL 里就先打开「对照 WSL 2」，选实际使用的发行版。
-4. **看第一条建议。** 想比较另一个应用，点「换应用对照」。想向开发者求助，点「导出报告」，检查预览后复制 Markdown 或保存 JSON。
+You can open ChatGPT in your browser, but Codex keeps reconnecting.
 
-只想先看看效果可以点右上角的「查看示例」。示例不会检测设备，也不会进入诊断记录。
+Claude Code works inside your IDE, but fails in your terminal.
+
+GitHub loads perfectly, but `git clone` fails.
+
+Everything works on Windows, but nothing connects inside WSL.
+
+Same computer. Same network. Different results.
+
+NetTrace helps you identify where those differences come from.
+
+![NetTrace desktop interface](docs/images/start.png)
+
+## Features
+
+- **Cross-environment diagnostics** — Compare Windows and WSL 2, direct connections and proxies (system proxy, environment variables and application settings).
+- **Connection testing** — Check DNS, TCP, TLS, HTTP and optional WebSocket handshakes.
+- **Process observation** — Observe matching TCP connections from supported applications.
+- **Actionable recommendations** — Get practical troubleshooting steps.
+- **Shareable reports** — Export privacy-conscious Markdown or JSON reports for GitHub Issues.
+- **Offline guides** — Access built-in troubleshooting articles without an internet connection.
+
+## Supported applications
+
+| Application | Network checks | Configuration checks | TCP observation |
+| --- | --- | --- | --- |
+| Codex | ✅ | ✅ | ✅ |
+| Claude Code | ✅ | ✅ | ✅ |
+| Git | ✅ | ✅ | ✅ |
+| Custom HTTP(S) service | ✅ | Basic | — |
+
+## Getting started
+
+1. Download the Windows executable.
+2. Double-click to launch. No installation required.
+3. Select the application experiencing connection problems.
+4. Confirm the target hostname.
+5. Start diagnostics and retry the connection in your application when prompted.
+6. Review the results and recommended next steps.
+
+NetTrace runs without administrator privileges.
+
+Windows 11 normally includes the required Microsoft Edge WebView2 runtime.
 
 > [!IMPORTANT]
-> 程序免安装，无需管理员权限。当前版本未做代码签名。请从本仓库下载，可用发行页的 `SHA256SUMS.txt` 核对，不要关闭系统防护。Windows 11 通常已带 [Microsoft Edge WebView2](https://developer.microsoft.com/microsoft-edge/webview2/)。企业网络若禁止直连，开始前选择「诊断选项 → 仅适用代理」。
+> The current build is not code-signed, so Windows SmartScreen may warn on first launch. Download only from this repository and verify your download against `SHA256SUMS.txt` on the release page. Do not disable system protection.
 
-## 能看出什么
+> The current desktop interface is available in Simplified Chinese.
+> English documentation is available here.
 
-例如，Windows 访问同一个代理有响应，WSL 在建立 TCP 连接时被拒绝。可以先核对代理监听的地址、端口和 WSL 网络模式，暂时不用改 API 密钥。
+### Quick interface reference
 
-<details>
-<summary>展开查看内置的模拟报告</summary>
-
-![明确标注模拟数据的报告，展示 Windows 与 WSL 2 的连接差异](docs/images/example.png)
-
-</details>
-
-| 证据 | 来源和含义 |
+| Chinese | English |
 | --- | --- |
-| 浏览器反馈 | 由你选择。NetTrace 不读取浏览器历史、Cookie 或登录状态。 |
-| 独立探针 | 检查 DNS、TCP、代理、TLS 和匿名 HTTP。只有指定公开路径才额外检查 WebSocket 握手。 |
-| 进程观测 | 在当前用户下，按进程名称和远端地址、端口匹配真实 TCP 连接。短连接、共享地址、改名或由 Node 启动的应用可能无法准确匹配。 |
-| 配置线索 | 对照启动环境、Windows 手动代理、应用配置和 CA 文件状态。应用已运行的进程可能继承了其他设置。 |
+| 网络诊断 | Network diagnostics |
+| 目标服务 | Target service |
+| 浏览器能打开吗？ | Can your browser connect? |
+| 对照 WSL 2 | Compare with WSL 2 |
+| 诊断选项 | Diagnostic options |
+| 开始诊断 | Start diagnostics |
+| 查看示例 | View example |
+| 导出报告 | Export report |
+| 排查指南 | Troubleshooting guides |
 
-**收到 HTTP 响应不能证明应用已经登录或请求成功。** 在[真实 Git 进程测试](validation/git_observation_test.go)里，探针收到 HTTP 200，Git 的仓库请求却被 403 拒绝。NetTrace 会分别展示探针和连接观测。自定义服务只运行探针与只读配置检查。
+## Example diagnosis
 
-## 数据和隐私
+Imagine a local proxy that works on Windows but fails inside WSL 2.
 
-- 无需注册、AI 接口或后台服务，不上传报告，不收集遥测。11 篇攻略可离线搜索。已预留[在线攻略接口](docs/guide-api.md)，当前没有服务器地址，也不会自动查询。
-- 真实诊断会访问所选目标、适用代理和 DNS 服务。默认对比直连与适用代理。只测试有权访问的服务。匿名 `HEAD /` 不跟随重定向，普通网址会移除路径、参数和片段。可选 WebSocket 路径会发送到所选服务，请勿填写密钥或私有链接。
-- 不抓包，不读取其他进程的命令行或环境变量，不自动修改代理、防火墙、证书和应用配置。启用 WSL 对照时会在所选发行版中运行随程序附带的临时助手。
-- 诊断记录只在内存里保留最近 12 条。退出即清空，偏好设置保留。报告默认隐藏目标地址，不包含代理地址、凭据、文件路径、PID、WSL 发行版名称或 WebSocket 路径。分享前请检查内容。
+| Check | Windows | WSL 2 |
+| --- | --- | --- |
+| Direct HTTPS | ✅ Passed | ✅ Passed |
+| Proxy TCP connection | ✅ Passed | ❌ Refused |
+| Proxy tunnel | ✅ Passed | Not tested |
+| HTTPS through proxy | ✅ Passed | Not tested |
 
-## 命令行
+**Possible cause**
 
-从[发行页](https://github.com/YuanYcc/NetTrace/releases/latest)下载 Windows 完整 ZIP 并解压，在解压目录打开 PowerShell。单独下载的桌面版无需这些命令。
+The proxy is listening on the Windows loopback interface.
+Under WSL 2 NAT networking, the same localhost address may refer
+to a different environment.
+
+![Example diagnostic report](docs/images/example.png)
+
+*This screenshot uses simulated diagnostic data.*
+
+## FAQ
+
+### Unable to connect to API
+
+This error may occur even when the service's website opens normally.
+
+The website and API may use different domains, proxy settings,
+certificate stores or authentication requirements.
+
+Try the following steps.
+
+1. Select the affected application in NetTrace.
+2. Enter the exact API hostname shown in the error.
+3. Compare direct and proxy connections where permitted.
+4. Check DNS resolution, TCP connectivity and TLS verification.
+5. Review application-specific proxy and certificate settings.
+
+An HTTP 401 or 403 response means an HTTP service or gateway
+responded. Authentication and authorization may still be required.
+
+Never paste API keys into the diagnostic target field.
+
+### Reconnecting 5/5
+
+Codex and other applications may repeatedly reconnect even when
+ordinary HTTPS requests succeed.
+
+Possible causes include:
+
+- WebSocket upgrade failures
+- Proxy configuration differences
+- Incorrect certificate trust settings
+- Network timeouts
+- Different environment variables inherited by the application
+
+Compare the connection paths in NetTrace.
+
+If you know the documented public WebSocket endpoint, enable
+the optional WebSocket handshake test.
+
+A successful HTTPS request alone cannot establish whether a
+WebSocket connection will work.
+
+### WSL 里连不上本机代理
+
+**WSL 2 cannot connect to a local Windows proxy.**
+
+This is a common problem when a Windows proxy listens on
+`127.0.0.1`, but the application runs inside WSL 2.
+
+Under NAT networking, localhost inside WSL generally refers
+to the Linux environment itself.
+
+1. Enable WSL 2 comparison in NetTrace.
+2. Select the Linux distribution you actually use.
+3. Compare the Windows and WSL proxy connection results.
+4. Check the proxy listening address and port.
+5. Verify whether WSL uses NAT or mirrored networking.
+
+Avoid exposing your proxy to the entire local network or
+disabling your firewall just to troubleshoot connectivity.
+
+### Why does my browser work but my terminal doesn't?
+
+Browsers, terminals and desktop applications may use different
+network configurations.
+
+Common differences include:
+
+- System proxy settings
+- `HTTP_PROXY`, `HTTPS_PROXY` and `NO_PROXY`
+- DNS resolvers
+- Certificate trust stores
+- Application-specific configuration
+- IPv4 and IPv6 connectivity
+
+NetTrace helps you compare these differences.
+
+### Does NetTrace capture my network traffic?
+
+No packet capture is performed.
+
+NetTrace observes matching TCP connection states and runs
+independent diagnostic requests. It does not inspect application
+traffic contents.
+
+### Does NetTrace automatically fix my network?
+
+No. NetTrace provides diagnostic evidence and recommendations.
+
+It does not automatically modify your proxy settings, firewall,
+certificates or application configuration.
+
+## Command line
+
+Download the complete ZIP package from the releases page
+to access the CLI.
 
 ```powershell
+# Run a local self-test
 .\cli\nettrace.exe selftest
-.\cli\nettrace.exe apps
+
+# Diagnose Codex
 .\cli\nettrace.exe check --app codex --browser yes --watch 8
-.\cli\nettrace.exe check --app claude --wsl --policy proxy
-.\cli\nettrace.exe check --app git --target github.com --format md --out NetTrace-report.md
-.\cli\nettrace.exe guides --target github.com --topic tls
+
+# Compare Claude Code across Windows and WSL
+.\cli\nettrace.exe check --app claude --wsl
+
+# Diagnose GitHub connectivity
+.\cli\nettrace.exe check --app git --target github.com
+
+# Export a Markdown report
+.\cli\nettrace.exe check --app git --format md --out report.md
+
+# List available options
 .\cli\nettrace.exe check --help
 ```
 
-Linux 或 WSL 内使用对应架构的 `tar.gz`，将上面命令里的程序名换成 `./nettrace`。`--wsl` 和 `--distro` 只用于 Windows 版。Git 适配 HTTP(S)，SSH 不在本版范围内。
+Standalone Linux CLI packages are also available.
 
-`check` 返回 `0` 表示至少一条路径收到 HTTP 响应，包括网站的 4xx 或 5xx。`1` 表示没有这样的响应，`2` 为参数或文件错误，`130` 表示中断。可用 `--format json` 检查各步骤，`--show-host` 显式包含目标源站。
+## Privacy
 
-## 从源码构建
+NetTrace is designed to operate locally.
 
-需要 Go 1.26+。构建桌面包另需 Node.js 24、npm 和 Python 3.10+。在仓库根目录执行以下命令，Windows 上可用 `python` 代替 `python3`。
+- No account required
+- No telemetry
+- No report uploads
+- No AI service dependency
+- No remote troubleshooting server required
+- Target hostnames are hidden in exported reports by default
+- Diagnostic history is kept in memory during the current session
 
-```sh
-go run ./cmd/nettrace selftest
+Network diagnostics necessarily contact the selected service,
+applicable proxies and DNS resolvers.
+
+Only test services you are authorized to access.
+
+## How reliable are the results?
+
+NetTrace distinguishes between three types of evidence.
+
+| Evidence | What it represents |
+| --- | --- |
+| Browser feedback | Information provided by the user |
+| Independent probes | Connectivity measured by NetTrace |
+| Process observations | Matching TCP connections observed on the operating system |
+
+A successful probe does not prove that the original application
+can authenticate or complete its requests.
+
+Likewise, an unobserved connection does not prove that an
+application never attempted to connect.
+
+The initial diagnostic engine passed 10 controlled client
+reproduction scenarios based on public GitHub Issues.
+
+These results cover the tested scenarios and should not be
+interpreted as a real-world accuracy percentage.
+
+[Validation records](docs/validation.md) · [Test cases](docs/gate.md)
+
+## Building from source
+
+Requirements:
+
+- Go 1.26+
+- Node.js 24
+- npm
+- Python 3.10+
+
+```bash
+git clone https://github.com/YuanYcc/NetTrace.git
+cd NetTrace
+
 go test ./...
+
 python3 scripts/build.py --arch all
 ```
 
-输出到 `release/`。只需 x64 时可以省略 `--arch all`。`npm run dev --prefix frontend` 用于调试界面，始终使用标注过的模拟数据。
+Build artifacts are written to the `release/` directory.
 
-## 验证与贡献
+## Roadmap
 
-根据 [10 个公开 Issue](docs/gate.md) 的已知条件，使用 Git、Node.js、curl、Requests、HTTPX 和 Gorilla WebSocket 在隔离环境复现并恢复故障。10 组客户端对照均通过。该结果验证的是这些指定条件，不能推算真实用户的诊断准确率。
+- [x] Windows desktop application
+- [x] Command-line interface
+- [x] WSL 2 comparison
+- [x] Codex, Claude Code and Git adapters
+- [x] Process-level TCP observation
+- [x] Privacy-conscious diagnostic reports
+- [x] English README
+- [ ] English desktop interface
+- [ ] Code signing
+- [ ] Additional application adapters
+- [ ] More real-world troubleshooting cases
+- [ ] Optional community troubleshooting knowledge base
 
-[验证记录](docs/validation.md) · [原始 Issue 证据](docs/client-sources.md) · [跨环境案例](docs/cases.md) · [贡献指南](CONTRIBUTING.md) · [适配器说明](docs/adapters.md)
+## Contributing
 
-## 许可
+Contributions are welcome.
 
-以 [MIT](LICENSE) 开源。程序内「设置 → 开源许可证与第三方声明」和完整包附有依赖许可。各应用名称和商标归其权利人所有，项目与这些应用的厂商无隶属关系。
+You can help by submitting reproducible connection problems,
+improving diagnostic rules, writing troubleshooting guides,
+adding application adapters or contributing translations.
+
+Please remove sensitive information before submitting reports.
+
+[Contributing guide](CONTRIBUTING.md) · [Open an Issue](https://github.com/YuanYcc/NetTrace/issues)
+
+## License
+
+Released under the [MIT License](LICENSE).
+
+NetTrace is an independent open-source project and is not
+affiliated with OpenAI, Anthropic or GitHub.
+
+---
+
+<div align="center">
+
+**If NetTrace helped you find a connection problem, consider giving it a star.**
+
+</div>
