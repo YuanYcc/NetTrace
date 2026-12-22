@@ -3,6 +3,7 @@
 package wsl
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"encoding/json"
@@ -30,7 +31,7 @@ cat > "$dir/probe"
 chmod 700 "$dir/probe"
 printf '%s\n' "$request" | "$dir/probe"`
 
-func Collect(ctx context.Context, j model.Job) model.Environment {
+func Collect(ctx context.Context, j model.Job, ready engine.Window) model.Environment {
 	fail := model.Environment{Kind: "wsl", Error: "wsl_unavailable"}
 	if len(companion) == 0 || !slices.Contains(Distributions(), j.Distro) {
 		return fail
@@ -42,14 +43,14 @@ func Collect(ctx context.Context, j model.Job) model.Environment {
 	if cmd == nil {
 		return fail
 	}
-	e, err := exchange(cmd, j.Request, companion)
+	e, err := exchange(cmd, j.Request, companion, ready)
 	if err != nil {
 		return fail
 	}
 	return e
 }
 
-func exchange(cmd *exec.Cmd, r model.Request, program []byte) (model.Environment, error) {
+func exchange(cmd *exec.Cmd, r model.Request, program []byte, ready engine.Window) (model.Environment, error) {
 	var empty model.Environment
 	r.Distro = ""
 	r.Browser = "unknown"
@@ -66,7 +67,15 @@ func exchange(cmd *exec.Cmd, r model.Request, program []byte) (model.Environment
 	if err = cmd.Start(); err != nil {
 		return empty, err
 	}
-	data, err := io.ReadAll(io.LimitReader(stdout, 65537))
+	reader := bufio.NewReader(io.LimitReader(stdout, 65537))
+	// Optional, fixed control line. No application or network data is forwarded.
+	if line, err := reader.Peek(len("OBSERVE\n")); err == nil && string(line) == "OBSERVE\n" {
+		reader.Discard(len(line))
+		if r.Watch > 0 && ready != nil {
+			ready()
+		}
+	}
+	data, err := io.ReadAll(reader)
 	stdout.Close()
 	waitErr := cmd.Wait()
 	if err != nil || waitErr != nil || len(data) > 65536 {
@@ -148,7 +157,7 @@ func Serve(ctx context.Context, in io.Reader, out io.Writer) error {
 	if e != nil || j.Target != r.Target || probe.CheckWSPath(r.WSPath) != nil {
 		return errors.New("bad origin")
 	}
-	result := engine.Local(ctx, j)
+	result := engine.Local(ctx, j, func() { io.WriteString(out, "OBSERVE\n") })
 	result.Kind = "wsl"
 	return json.NewEncoder(out).Encode(result)
 }

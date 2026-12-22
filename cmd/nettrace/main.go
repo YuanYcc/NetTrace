@@ -176,10 +176,15 @@ func run(ctx context.Context, args []string, out, errOut io.Writer) int {
 		if j.Service.Trimmed {
 			fmt.Fprintln(errOut, "已移除目标网址中的路径、查询参数和片段。")
 		}
-		if j.Watch > 0 {
-			fmt.Fprintln(errOut, "请现在回到应用重试一次连接。")
-		}
-		result, e = engine.Run(ctx, j, wsl.Collect)
+		result, e = engine.RunWithProgress(ctx, j, wsl.Collect, func(scope string, active bool) {
+			if active {
+				name := "本机"
+				if scope == "wsl" {
+					name = "WSL"
+				}
+				fmt.Fprintf(errOut, "%s已开始观测，请在 %d 秒内回到应用重试连接。\n", name, j.Watch)
+			}
+		})
 		if e != nil {
 			if ctx.Err() != nil {
 				return 130

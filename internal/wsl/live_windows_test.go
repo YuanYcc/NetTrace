@@ -13,6 +13,7 @@ import (
 	"os"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -34,7 +35,7 @@ func TestWindowsAndWSL2(t *testing.T) {
 		w.WriteHeader(204)
 	}))
 	defer service.Close()
-	job, err := (model.Request{App: "custom", Target: service.URL, Policy: "direct", Timeout: 3, Distro: distro}).Validate()
+	job, err := (model.Request{App: "codex", Target: service.URL, Policy: "direct", Watch: 2, Timeout: 3, Distro: distro}).Validate()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -60,7 +61,17 @@ func TestWindowsAndWSL2(t *testing.T) {
 	if err != nil || strings.TrimSpace(ready) != "listener-ready" {
 		t.Fatalf("Linux fixture startup failed: %v", err)
 	}
-	result, err := engine.Run(ctx, job, Collect)
+	var hostReady, guestReady atomic.Bool
+	result, err := engine.RunWithProgress(ctx, job, Collect, func(scope string, active bool) {
+		if active {
+			switch scope {
+			case "host":
+				hostReady.Store(true)
+			case "wsl":
+				guestReady.Store(true)
+			}
+		}
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -77,6 +88,10 @@ func TestWindowsAndWSL2(t *testing.T) {
 	if result.Findings[0].Environment != "wsl" || result.Findings[0].Code != "http_forbidden" {
 		t.Fatal("failed to attribute the rejected request to WSL")
 	}
+	if !hostReady.Load() || !guestReady.Load() {
+		t.Fatal("missing a real sample window notification")
+	}
+	t.Log("Windows and WSL both signaled that their own TCP observation windows opened.")
 	io.Copy(io.Discard, reader)
 	if err = cmd.Wait(); err != nil {
 		t.Fatal("Linux fixture did not exit cleanly")

@@ -6,6 +6,7 @@ import (
 	"crypto/rand"
 	"errors"
 	"sync"
+	"time"
 
 	"nettrace/internal/adapter"
 	"nettrace/internal/engine"
@@ -33,6 +34,7 @@ type Session struct {
 	mu      sync.Mutex
 	running context.CancelFunc
 	items   []Item
+	windows map[string]time.Time
 }
 
 func (s *Session) Info() (Info, error) {
@@ -52,13 +54,32 @@ func (s *Session) Check(r model.Request) (Item, error) {
 	}
 	ctx, stop := context.WithCancel(context.Background())
 	s.running = stop
+	s.windows = map[string]time.Time{}
+	if j.Watch > 0 {
+		s.windows["host"] = time.Time{}
+		if j.Distro != "" {
+			s.windows["wsl"] = time.Time{}
+		}
+	}
 	s.mu.Unlock()
 
-	result, err := engine.Run(ctx, j, wsl.Collect)
+	result, err := engine.RunWithProgress(ctx, j, wsl.Collect, func(scope string, active bool) {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		if ctx.Err() != nil {
+			return
+		}
+		if active {
+			s.windows[scope] = time.Now().Add(time.Duration(j.Watch) * time.Second)
+		} else {
+			delete(s.windows, scope)
+		}
+	})
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	defer stop()
 	s.running = nil
+	s.windows = nil
 	if err != nil || ctx.Err() != nil {
 		return Item{}, errors.New("诊断已停止")
 	}
@@ -69,6 +90,24 @@ func (s *Session) Check(r model.Request) (Item, error) {
 		s.items = s.items[:MaxHistory]
 	}
 	return item, nil
+}
+
+// Progress returns -1 while resolving endpoints, positive seconds during real
+// observation, and zero when a scope is inactive. No fake completion percentage.
+func (s *Session) Progress() map[string]int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	result := map[string]int{"host": 0, "wsl": 0}
+	for scope, end := range s.windows {
+		if end.IsZero() {
+			result[scope] = -1
+			continue
+		}
+		if d := time.Until(end); d > 0 {
+			result[scope] = int((d + time.Second - 1) / time.Second)
+		}
+	}
+	return result
 }
 
 func (s *Session) Cancel() bool {

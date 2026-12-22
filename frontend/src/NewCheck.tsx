@@ -205,7 +205,7 @@ export function NewCheck({info,form,update,run,defaultWatch,help,failure,dismiss
           <div className="option-row">
             <div className="option-icon"><MonitorDot size={21}/></div>
             <div className="option-info"><strong>观察应用连接</strong>
-              <small>{form.app==='custom'?'自定义目标仅运行独立网络测试':watch?'开始后，请在 '+form.watch+' 秒内回到应用重试连接':'仅运行网络测试，不读取应用的连接状态'}</small></div>
+              <small>{form.app==='custom'?'自定义目标仅运行独立网络测试':watch?'看到提示后，请在 '+form.watch+' 秒内回到应用重试连接':'仅运行网络测试，不读取应用的连接状态'}</small></div>
             <div className="row-controls">
               <Switch value={watch} label="观察应用连接" disabled={form.app==='custom'} change={v=>patch({watch:v?defaultWatch||8:0})}/>
             </div>

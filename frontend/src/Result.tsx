@@ -130,7 +130,7 @@ export function Result({item,items,choose,info,guide,share,again}:{
       </details>)}
     </section>}
     <div className="result-footer">
-      <button className="secondary" onClick={again}><RefreshCcw size={16}/>{r.example?'开始实际诊断':'重新诊断'}</button>
+      <button className="secondary" onClick={again}><RefreshCcw size={16}/>{r.example?'返回诊断页':'重新诊断'}</button>
       <button className="primary" onClick={share}><FileText size={17}/>导出报告</button>
     </div>
   </div>

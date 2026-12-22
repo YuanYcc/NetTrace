@@ -47,7 +47,15 @@ func configure(opts *options.App) {
                 const meta=await session.Info()
                 if(meta.platform!=='windows'||meta.guides.length<10)throw Error()
                 step=3
-                const item=await session.Check({app:'custom',target:%q,policy:'direct',browser:'unknown',watch:0,timeout:3,wsPath:'',distro:''})
+                const pending=session.Check({app:'codex',target:%q,policy:'direct',browser:'unknown',watch:2,timeout:3,wsPath:'',distro:''})
+                let observed=false
+                for(let i=0;i<40&&!observed;i++){
+                    await delay()
+                    const progress=await session.Progress()
+                    observed=progress.host>0&&progress.wsl===0
+                }
+                const item=await pending
+                if(!observed||(await session.Progress()).host!==0)throw Error()
                 if(item.report.example||item.report.environments[0].routes[0].http.http!==204)throw Error()
                 step=4
                 const text=await session.Export(item.id,'md',false)

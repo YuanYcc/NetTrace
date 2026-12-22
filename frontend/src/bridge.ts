@@ -6,6 +6,7 @@ interface Session {
   Info(): Promise<Info>
   Example(): Promise<Item>
   Check(req: Input): Promise<Item>
+  Progress(): Promise<{host:number;wsl:number}>
   Cancel(): Promise<boolean>
   Clear(): Promise<void>
   Export(id: string, format: Format, reveal: boolean): Promise<string>
@@ -40,6 +41,7 @@ export const api: Session = {
       cancelPreview = () => { clearTimeout(t); cancelPreview = undefined; reject(new Error('诊断已停止')) }
     })
   },
+  Progress: async () => sample ? {host:0,wsl:0} : desktop().Progress(),
   Cancel: async () => {
     if (!sample) return desktop().Cancel()
     cancelPreview?.()

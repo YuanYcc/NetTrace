@@ -16,7 +16,13 @@ import (
 	"nettrace/internal/probe"
 )
 
-type Companion func(context.Context, model.Job) model.Environment
+// Window is called after the endpoints are known, just before the first observation.
+type Window func()
+type Companion func(context.Context, model.Job, Window) model.Environment
+
+// Progress receives the actual start and completion of each environment. Calls
+// for host and WSL may arrive concurrently.
+type Progress func(scope string, active bool)
 
 func Platform() string {
 	if runtime.GOOS == "windows" {
@@ -32,6 +38,15 @@ func Platform() string {
 }
 
 func Run(ctx context.Context, j model.Job, remote Companion) (model.Report, error) {
+	return RunWithProgress(ctx, j, remote, nil)
+}
+
+func RunWithProgress(ctx context.Context, j model.Job, remote Companion, update Progress) (model.Report, error) {
+	signal := func(scope string, active bool) {
+		if update != nil && j.Watch > 0 {
+			update(scope, active)
+		}
+	}
 	start := time.Now()
 	out := model.Report{
 		Schema: model.Schema, Version: model.Version, Created: start.UTC(), App: j.App,
@@ -41,10 +56,15 @@ func Run(ctx context.Context, j model.Job, remote Companion) (model.Report, erro
 	var wsl <-chan model.Environment
 	if j.Distro != "" && remote != nil {
 		ch := make(chan model.Environment, 1)
-		go func() { ch <- remote(ctx, j) }()
+		go func() {
+			result := remote(ctx, j, func() { signal("wsl", true) })
+			signal("wsl", false)
+			ch <- result
+		}()
 		wsl = ch
 	}
-	out.Environments = []model.Environment{Local(ctx, j)}
+	out.Environments = []model.Environment{Local(ctx, j, func() { signal("host", true) })}
+	signal("host", false)
 	if wsl != nil {
 		select {
 		case other := <-wsl:
@@ -63,13 +83,17 @@ func Run(ctx context.Context, j model.Job, remote Companion) (model.Report, erro
 	return out, nil
 }
 
-func Local(ctx context.Context, j model.Job) model.Environment {
+func Local(ctx context.Context, j model.Job, ready Window) model.Environment {
 	cfg := adapter.Inspect(ctx, j.Spec, j.Service)
-	return RunRoutes(ctx, j, Platform(), cfg, probe.Client{Timeout: time.Duration(j.Timeout) * time.Second})
+	return runRoutes(ctx, j, Platform(), cfg, probe.Client{Timeout: time.Duration(j.Timeout) * time.Second}, ready)
 }
 
 // RunRoutes resolves addresses before starting a shared TCP observation window.
 func RunRoutes(ctx context.Context, j model.Job, kind string, cfg adapter.Snapshot, client probe.Client) model.Environment {
+	return runRoutes(ctx, j, kind, cfg, client, nil)
+}
+
+func runRoutes(ctx context.Context, j model.Job, kind string, cfg adapter.Snapshot, client probe.Client, ready Window) model.Environment {
 	routes := cfg.Routes(j.Policy)
 	env := model.Environment{Kind: kind, Config: cfg.Facts, Routes: make([]probe.Result, len(routes)), Observed: observe.Result{State: "disabled", Matches: []observe.Match{}}}
 	if len(routes) == 0 {
@@ -92,11 +116,18 @@ func RunRoutes(ctx context.Context, j model.Job, kind string, cfg adapter.Snapsh
 			}
 		}
 		group.Go(func() {
+			if ready != nil && len(direct)+len(proxy) > 0 && ctx.Err() == nil {
+				ready()
+			}
 			env.Observed = observe.Sample(ctx, j.Spec.Processes, direct, proxy, time.Duration(j.Watch)*time.Second)
 		})
 	}
 	for i, p := range plans {
-		group.Go(func() { env.Routes[i] = p.Run(ctx) })
+		group.Go(func() {
+			result := p.Run(ctx)
+			result.Peers = nil
+			env.Routes[i] = result
+		})
 	}
 	group.Wait()
 	return env

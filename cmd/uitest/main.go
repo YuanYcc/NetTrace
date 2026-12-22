@@ -63,6 +63,8 @@ func main() {
 			out = session.Example()
 		case "/Export":
 			out, err = session.Export(data.ID, data.Format, data.Reveal)
+		case "/Progress":
+			out = session.Progress()
 		case "/Cancel":
 			out = session.Cancel()
 		case "/Clear":

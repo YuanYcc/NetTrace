@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        os: [ubuntu-latest, windows-latest, windows-11-arm]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:
@@ -30,7 +30,11 @@ jobs:
       - if: runner.os == 'Linux'
         run: go test -race ./...
   desktop:
-    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, windows-11-arm]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v6
@@ -50,7 +54,10 @@ jobs:
         shell: pwsh
         run: |
           $env:CGO_ENABLED = '0'
-          go run github.com/tc-hib/go-winres@v0.3.3 make --in build/windows/winres.json --arch amd64 --out cmd/desktop/resources --file-version 0.1.0.0 --product-version 0.1.0.0
+          $arch = go env GOARCH
+          Write-Output "Testing $arch on $((Get-CimInstance Win32_OperatingSystem).Caption)"
+          if ($env:RUNNER_ARCH -eq 'ARM64' -and $arch -ne 'arm64') { throw 'Expected a native ARM64 build' }
+          go run github.com/tc-hib/go-winres@v0.3.3 make --in build/windows/winres.json --arch $arch --out cmd/desktop/resources --file-version 0.1.0.0 --product-version 0.1.0.0
           if ($LASTEXITCODE -ne 0) { throw 'Icon or manifest build failed' }
           $env:GOOS = 'linux'
           go build -trimpath -ldflags '-s -w' -o internal/wsl/companion.bin ./cmd/companion
@@ -62,7 +69,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "WebView2 process exited with $LASTEXITCODE" }
           $step = Get-Content desktop-smoke.txt -Raw
           if ($step -ne '0') { throw "WebView2 failed at step $step" }
-          Write-Output 'Verified startup, bridge, loopback HTTP 204, Markdown redaction, example table and export preview.'
+          Write-Output 'Verified startup, bridge, sample window, loopback HTTP 204, Markdown redaction, example table and export preview.'
   browser:
     runs-on: ubuntu-latest
     timeout-minutes: 12

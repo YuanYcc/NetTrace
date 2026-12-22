@@ -6,10 +6,10 @@ import {
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import type { Article, Info, Input, Item, Settings, Theme } from './types'
-import { initial, topicLabels } from './types'
+import { initial, topicLabels, envLabels } from './types'
 import { AppMark, Modal, Spinner, Switch } from './common'
 import { PolicyFields } from './NewCheck'
-import { preview } from './bridge'
+import { api,preview } from './bridge'
 
 export const guideIcons: Record<string,LucideIcon> = {app:Monitor,proxy:Network,dns:Globe2,ws:Radio,wsl:Terminal,tls:KeyRound,tcp:Wifi,http:Link}
 
@@ -116,19 +116,38 @@ export function Preferences({ settings, change, privacy, info }:{
 
 export function Running({input,cancel,stopping,info}:{input:Input;cancel:()=>void;stopping:boolean;info:Info}){
   const [seconds,setSeconds]=useState(0)
+  const [watch,setWatch]=useState({host:input.watch?-1:0,wsl:input.distro&&input.watch?-1:0})
   useEffect(()=>{
+    let live=true
+    let timer=0
     const start=Date.now()
-    const timer=setInterval(()=>setSeconds(Math.floor((Date.now()-start)/1000)),500)
-    return ()=>clearInterval(timer)
-  },[])
+    const tick=async()=>{
+      if(input.watch&&!preview){
+        try {
+          const state=await api.Progress()
+          if(live)setWatch(state)
+        }catch { /* A closing window may stop sending progress. */ }
+      }
+      if(!live)return
+      setSeconds(Math.floor((Date.now()-start)/1000))
+      timer=window.setTimeout(tick,350)
+    }
+    timer=window.setTimeout(tick,120)
+    return ()=>{live=false;clearTimeout(timer)}
+  },[input.watch])
   const app=info.apps.find(a=>a.id===input.app)!.name
+  const watching=watch.host>0||watch.wsl>0
+  const preparing=watch.host<0||watch.wsl<0
+  const timing=(s:number)=>s<0?'准备中':s>0?'观测剩余 '+s+' 秒':'未在观测'
+  const heading=preview?'正在载入示例':stopping?'正在停止诊断':watching?'请回到 '+app+' 重试一次':preparing?'正在准备连接观测':'正在检查网络连接'
+  const message=preview?'仅演示界面，不访问输入的服务。':watching?'保持这个窗口打开，在出问题的环境中重试。连接状态会显示在报告里。':preparing?'正在查找目标地址，看到重试提示后再切换到应用。':'正在完成选定路径的检查，只发送不带登录信息的请求。'
   return <div className="card running">
     <div className="pulse" aria-hidden><span/><span/><span/><i><Activity size={39}/></i></div>
-    <div role="status">
-      <h2>{preview?'正在载入示例':stopping?'正在停止诊断':input.watch?'请回到 '+app+' 重试一次':'正在检查网络连接'}</h2>
-      <p>{preview?'仅演示界面，不访问输入的服务。':input.watch?
-        '将观察 '+input.watch+' 秒的应用连接。请保持这个窗口打开，重试后回来查看结果。':'正在尝试选定的路径，只发送不带登录信息的请求。'}</p>
-    </div>
+    <div role="status"><h2>{heading}</h2><p>{message}</p></div>
+    {!!input.watch&&!preview&&<div className="time-badges">
+      <span>{envLabels[info.platform]} · {timing(watch.host)}</span>
+      {input.distro&&<span>WSL 2 · {timing(watch.wsl)}</span>}
+    </div>}
     {!preview&&<div className="run-meta"><Globe2 size={16}/><span>{input.target}</span><i/>已用 {seconds} 秒</div>}
     <button className="secondary" disabled={stopping} onClick={cancel}>{stopping?<Spinner/>:<X size={15}/>}停止诊断</button>
   </div>
@@ -137,7 +156,7 @@ export function Running({input,cancel,stopping,info}:{input:Input;cancel:()=>voi
 const helpText: Record<string,{ title:string; rows: [LucideIcon,string,string][] }> = {
   intro: {title:'第一次使用 NetTrace',rows:[
     [Globe2,'确认同一个服务','选择遇到问题的应用，核对报错中的域名。能打开官网，不一定代表能访问同一服务的 API。'],
-    [Activity,'让问题再发生一次','打开「观察应用连接」，点击开始诊断。马上回到应用重新连接，NetTrace 会观察这段时间里的 TCP 状态。'],
+    [Activity,'让问题再发生一次','打开「观察应用连接」，点击开始诊断。看到重试提示后，回到应用重新连接，NetTrace 会观察这段时间里的 TCP 状态。'],
     [FileText,'从第一处差异开始','先看最上方的排查建议，再看每条路径在哪一步失败。导出前检查报告，确认可以分享。'],
   ]},
   target: {title:'如何填写目标服务',rows:[

@@ -638,3 +638,5 @@ tbody tr:hover {background:var(--subtle)}
   .comparison-content label {padding-inline:16px}
 }
 
+.time-badges {display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.time-badges span {font-size:13px;color:var(--brand);background:var(--tint);padding:6px 12px;border-radius:8px;font-variant-numeric:tabular-nums}

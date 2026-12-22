@@ -40,8 +40,9 @@ func TestLinuxBootstrap(t *testing.T) {
 	ctx, stop := context.WithTimeout(context.Background(), 10*time.Second)
 	defer stop()
 	cmd = exec.CommandContext(ctx, "/bin/sh", "-c", script)
-	result, e := exchange(cmd, model.Request{App: "custom", Policy: "direct", Target: s.URL, WSPath: "/socket'$()"}, payload)
-	if e != nil || result.Routes[0].HTTP.HTTP != 204 || result.Routes[0].WS.HTTP != 403 {
+	started := false
+	result, e := exchange(cmd, model.Request{App: "codex", Watch: 1, Policy: "direct", Target: s.URL, WSPath: "/socket'$()"}, payload, func() { started = true })
+	if e != nil || !started || len(result.Routes) != 1 || result.Routes[0].HTTP.HTTP != 204 || result.Routes[0].WS.HTTP != 403 {
 		t.Fatal(e, result)
 	}
 	entries, e := os.ReadDir(root)

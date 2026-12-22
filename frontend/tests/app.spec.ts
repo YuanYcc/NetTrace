@@ -15,7 +15,7 @@ async function visit(page:Page) {
     }
     window.go={app:{Session:{
       Info:()=>call('Info'),Example:()=>call('Example'),Check:input=>call('Check',{input}),
-      Clear:()=>call('Clear'),Cancel:()=>call('Cancel'),Export:(id,format,reveal)=>call('Export',{id,format,reveal})
+      Clear:()=>call('Clear'),Progress:()=>call('Progress'),Cancel:()=>call('Cancel'),Export:(id,format,reveal)=>call('Export',{id,format,reveal})
     }}}
     // A non-sensitive marker to verify preferences persist without diagnostic data.
     localStorage.setItem('ui-test','1')
