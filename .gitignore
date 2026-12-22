@@ -15,3 +15,6 @@ internal/wsl/companion.bin
 .DS_Store
 *.local
 __pycache__/
+
+/internal/wsl/testdata/service.bin
+/desktop-smoke.txt
