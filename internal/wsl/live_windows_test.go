@@ -83,3 +83,45 @@ func TestWindowsAndWSL2(t *testing.T) {
 	}
 	t.Log("Verified on real Windows + WSL 2: same address, Windows HEAD 204, WSL HEAD 403, finding attributed to WSL.")
 }
+
+// Replays the localhost boundary from microsoft/WSL#5211 under NAT.
+// Both processes inherit the same proxy endpoint. No LAN listener is created.
+func TestWindowsAndWSL2ProxyLoopback(t *testing.T) {
+	const distro = "NetTrace-Test-Disposable"
+	ctx, stop := context.WithTimeout(t.Context(), 45*time.Second)
+	defer stop()
+	proxy := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != "HEAD" || !r.URL.IsAbs() {
+			w.WriteHeader(400)
+			return
+		}
+		w.WriteHeader(200)
+	}))
+	defer proxy.Close()
+	site := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(204) }))
+	defer site.Close()
+	t.Setenv("HTTP_PROXY", proxy.URL)
+	t.Setenv("WSLENV", "HTTP_PROXY/u")
+	j, err := (model.Request{App: "custom", Target: site.URL, Policy: "all", Timeout: 3, Distro: distro}).Validate()
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, err := engine.Run(ctx, j, Collect)
+	if err != nil {
+		t.Fatal(err)
+	}
+	win, linux := result.Environments[0], result.Environments[1]
+	if len(win.Routes) < 2 || win.Routes[1].Name != "env" || win.Routes[1].HTTP.HTTP != 200 {
+		t.Fatal("host proxy control did not respond")
+	}
+	if len(linux.Routes) < 2 || linux.Routes[1].Name != "env" || !linux.Routes[1].Loopback {
+		t.Fatalf("proxy not passed to WSL: %+v", linux)
+	}
+	if linux.Routes[1].TCP.Code != "proxy_refused" || linux.Routes[1].HTTP.HTTP != 0 {
+		t.Fatalf("expected NAT loopback isolation, got %+v", linux.Routes[1])
+	}
+	if result.Findings[0].Code != "wsl_proxy_loopback" {
+		t.Fatal("wrong primary finding")
+	}
+	t.Log("Verified G12: same loopback proxy and port. Host control received HTTP 200, WSL TCP refused before HTTP.")
+}
