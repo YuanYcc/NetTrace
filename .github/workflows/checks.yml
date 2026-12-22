@@ -50,14 +50,60 @@ jobs:
         shell: pwsh
         run: |
           $env:CGO_ENABLED = '0'
+          go run github.com/tc-hib/go-winres@v0.3.3 make --in build/windows/winres.json --arch amd64 --out cmd/desktop/resources --file-version 0.1.0.0 --product-version 0.1.0.0
+          if ($LASTEXITCODE -ne 0) { throw 'Icon or manifest build failed' }
           $env:GOOS = 'linux'
           go build -trimpath -ldflags '-s -w' -o internal/wsl/companion.bin ./cmd/companion
           if ($LASTEXITCODE -ne 0) { throw 'Linux companion failed to build' }
           $env:GOOS = 'windows'
-          go build -trimpath -tags 'desktop,production,wslbundle,smoketest' -o desktop-smoke.exe ./cmd/desktop
+          go build -trimpath -tags 'desktop,production,wslbundle,wv2runtime.error,smoketest' -o desktop-smoke.exe ./cmd/desktop
           if ($LASTEXITCODE -ne 0) { throw 'Desktop failed to build' }
           .\desktop-smoke.exe
           if ($LASTEXITCODE -ne 0) { throw "WebView2 process exited with $LASTEXITCODE" }
           $step = Get-Content desktop-smoke.txt -Raw
           if ($step -ne '0') { throw "WebView2 failed at step $step" }
           Write-Output 'Verified startup, bridge, loopback HTTP 204, Markdown redaction, example table and export preview.'
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci --prefix frontend
+      - run: npm run build --prefix frontend
+      - run: npx playwright install --with-deps chromium
+        working-directory: frontend
+      - run: npm test --prefix frontend
+  clients:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: validation/package-lock.json
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - run: npm ci --prefix validation --ignore-scripts
+      - run: python3 -m pip install requests==2.32.5 httpx==0.28.1
+      - name: Reproduce the ten client contrasts and extra WebSocket case
+        run: |
+          export NETTRACE_REQUESTS_PYTHON="$(command -v python3)"
+          go test -tags clientcases -count=1 -v ./validation

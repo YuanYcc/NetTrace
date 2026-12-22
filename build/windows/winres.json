@@ -1,0 +1,40 @@
+{
+  "RT_GROUP_ICON": {
+    "#3": {"0000": "mark.png"}
+  },
+  "RT_MANIFEST": {
+    "#1": {
+      "0409": {
+        "description": "NetTrace",
+        "minimum-os": "win10",
+        "execution-level": "as invoker",
+        "dpi-awareness": "per monitor v2",
+        "long-path-aware": true,
+        "use-common-controls-v6": true
+      }
+    }
+  },
+  "RT_VERSION": {
+    "#1": {
+      "0000": {
+        "fixed": {"flags":"Prerelease"},
+        "info": {
+          "0409": {
+            "FileDescription": "NetTrace network diagnostics",
+            "InternalName": "NetTrace",
+            "LegalCopyright": "© 2026 YUo-oU",
+            "OriginalFilename": "NetTrace.exe",
+            "ProductName": "NetTrace"
+          },
+          "0804": {
+            "FileDescription": "NetTrace 应用网络诊断",
+            "InternalName": "NetTrace",
+            "LegalCopyright": "© 2026 YUo-oU",
+            "OriginalFilename": "NetTrace.exe",
+            "ProductName": "NetTrace"
+          }
+        }
+      }
+    }
+  }
+}

@@ -4,7 +4,7 @@ import {
   Activity, ArrowLeft, BookOpen, Check, ChevronRight, CircleHelp, CirclePlay, Clock3, FileText,
   LockKeyhole, Settings2, ShieldCheck, Trash2
 } from 'lucide-react'
-import type { Article, Info, Input, Item, Page, Settings } from './types'
+import type { AppID, Article, Info, Input, Item, Page, Settings } from './types'
 import { initial } from './types'
 import { api, preview } from './bridge'
 import { Fallback, Spinner } from './common'
@@ -119,6 +119,14 @@ function App({info}: {info:Info}) {
     }
     go('check')
   }
+  const chooseComparison=(app:AppID)=>{
+    if(!result || result.report.example)return
+    const r=result.report
+    update({...makeInput(info,settings),app,target:r.target,browser:r.browser,
+      policy:r.policy==='all'?'compare':r.policy,watch:settings.watch,distro:'',wsPath:''})
+    go('check')
+    notify('已保留相同目标地址，请确认选项后开始诊断')
+  }
   const read=(id:string)=>{
     const a=info.guides.find(g=>g.id===id)||info.guides.find(g=>g.topic===id)
     if(a){setArticle(a);open('article')}
@@ -166,7 +174,7 @@ function App({info}: {info:Info}) {
             {preview?'网页只展示预设示例。实际诊断请使用 Windows 桌面版。':'只读检查网络设置，未经你操作不会发送或保存报告。'}</button>
         </>}
         {page==='running'&&<Running input={form} info={info} cancel={cancel} stopping={stopping}/>}
-        {page==='result'&&result&&<Result item={result} info={info} guide={read} share={()=>open('share')} again={again}/>}
+        {page==='result'&&result&&<Result item={result} items={items} choose={chooseComparison} info={info} guide={read} share={()=>open('share')} again={again}/>}
         {page==='history'&&<History info={info} items={items} select={i=>show(i,'history')} back={()=>go('check')} example={example}/>}
         {page==='guides'&&<Guides info={info} read={read} query={query} setQuery={setQuery}/>}
         {page==='settings'&&<Preferences info={info} settings={settings} change={change} privacy={()=>open('privacy')}/>}

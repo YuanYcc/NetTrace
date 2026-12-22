@@ -262,3 +262,29 @@ func TestClientC10NodeMissingIntermediate(t *testing.T) {
 	client(t, "", env, "node", "-e", nodeHTTPS, u)
 	check(t, "reached", run(j, l, adapter.Snapshot{}, "linux", nil))
 }
+
+// Additional check, separate from the ten frozen cases in docs/gate.md.
+func TestSupplementNodeWSPath(t *testing.T) {
+	l := setup(t)
+	up := websocket.Upgrader{}
+	u := l.serve(t, func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.Method == http.MethodHead:
+			w.WriteHeader(200)
+		case r.URL.Path == "/console":
+			c, e := up.Upgrade(w, r, nil)
+			if e == nil {
+				c.Close()
+			}
+		default:
+			http.NotFound(w, r)
+		}
+	})
+	script := "const WS=require('ws'); const ws=new WS(process.argv[1],{ca:require('fs').readFileSync(process.argv[2])});ws.on('open',()=>ws.close());ws.on('error',e=>{console.error(e.message);process.exit(1)})"
+	wsOrigin := "wss" + strings.TrimPrefix(u, "https")
+	wrong := fmt.Sprintf("/console:%d", job(t, u, "").Service.Port)
+	client(t, "404", nil, "node", "-e", script, wsOrigin+wrong, l.caPath)
+	check(t, "ws_path", run(job(t, u, wrong), l, adapter.Snapshot{}, "linux", nil))
+	client(t, "", nil, "node", "-e", script, wsOrigin+"/console", l.caPath)
+	check(t, "reached", run(job(t, u, "/console"), l, adapter.Snapshot{}, "linux", nil))
+}

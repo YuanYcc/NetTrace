@@ -18,3 +18,19 @@ __pycache__/
 
 /internal/wsl/testdata/service.bin
 /desktop-smoke.txt
+
+# Local reports and diagnostic captures
+NetTrace-report*
+NetTrace-example*
+*.nettrace.json
+*.nettrace.md
+*.dmp
+*.etl
+*.pcap
+*.pcapng
+.vs/
+.idea/
+.vscode/
+.coverage
+coverage.out
+/frontend/showcase/

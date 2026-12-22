@@ -3,9 +3,10 @@ import {
   ArrowRight, BookOpen, Check, ChevronRight, CircleAlert, CircleCheck, CircleHelp, CircleMinus, CircleX, Copy, Download,
   FileText, Globe2, Info, MonitorDot, RefreshCcw, ShieldCheck, TriangleAlert
 } from 'lucide-react'
+import { Compare } from './Compare'
 import { api, copy, save } from './bridge'
 import { AppMark, Modal, Spinner } from './common'
-import type { Environment, Finding, Format, Info as Metadata, Item, Route, StageKey } from './types'
+import type { AppID, Environment, Finding, Format, Info as Metadata, Item, Route, StageKey } from './types'
 import { browserLabels, envLabels, routeLabels } from './types'
 
 const names: Record<StageKey,string> = {dns:'DNS',tcp:'TCP',proxy:'代理',tls:'TLS',http:'HTTP',ws:'WebSocket'}
@@ -74,8 +75,8 @@ function locationOf(f:Finding) {
   return [envLabels[f.environment||''],routeLabels[f.route||'']].filter(Boolean).join(' · ')
 }
 
-export function Result({item,info,guide,share,again}:{
-  item:Item;info:Metadata;guide:(id:string)=>void;share:()=>void;again:()=>void
+export function Result({item,items,choose,info,guide,share,again}:{
+  item:Item;items:Item[];choose:(a:AppID)=>void;info:Metadata;guide:(id:string)=>void;share:()=>void;again:()=>void
 }) {
   const r=item.report
   const top=r.findings[0]
@@ -98,6 +99,7 @@ export function Result({item,info,guide,share,again}:{
         <Advice finding={top} guide={guide}/>
       </div>
     </section>
+    <Compare key={item.id} current={item} items={items} info={info} choose={choose}/>
     <section className="card results-panel">
       <div className="card-title"><h2>连接路径对照</h2><span className="chip">独立探针</span></div>
       <div className="table-wrap" tabIndex={0} role="region" aria-label="连接步骤对照表">
