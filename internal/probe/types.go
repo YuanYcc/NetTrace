@@ -38,7 +38,9 @@ type Result struct {
 	Peers []netip.AddrPort `json:"-"`
 }
 
-func (r Result) Reached() bool { return r.HTTP.HTTP >= 100 && r.HTTP.HTTP != 407 }
+func (r Result) Reached() bool {
+	return r.HTTP.HTTP >= 200 && r.HTTP.HTTP <= 599 && r.HTTP.HTTP != 407 && r.HTTP.State != Fail
+}
 
 func (r Result) Stages() []Stage { return []Stage{r.DNS, r.TCP, r.Proxy, r.TLS, r.HTTP, r.WS} }
 

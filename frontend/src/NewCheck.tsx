@@ -9,21 +9,11 @@ import { browserLabels, envLabels, policyLabels } from './types'
 import { AppMark, Modal, Selected, Switch } from './common'
 import { Relay } from './Relay'
 import { preview } from './bridge'
+import { parse } from './target'
 
 export function makeInput(info: Info, settings: Settings): Input {
   return {app:'codex',target:info.apps[0].targets[0],browser:'unknown',distro:'',
     policy:settings.policy,timeout:settings.timeout,watch:settings.watch,wsPath:''}
-}
-
-function parse(value: string) {
-  const raw = value.trim()
-  if (!raw || /[\s\\]/.test(raw) || raw.length > 2048) return
-  try {
-    const url = new URL(raw.includes('://') ? raw : 'https://' + raw)
-    if (!['https:', 'http:'].includes(url.protocol) || !url.hostname || url.username || url.password || url.port === '0') return
-    const trimmed = url.pathname !== '/' || !!url.search || !!url.hash
-    return {origin:url.origin,trimmed,host:url.host}
-  } catch { return }
 }
 
 function TargetField({ form, patch, info, error, onHelp }: {
@@ -147,7 +137,12 @@ export function NewCheck({info,form,update,run,defaultWatch,help,failure,dismiss
   const [error,setError] = useState('')
   const patch = (vals: Partial<Input>) => {
     setError(''); dismiss()
-    update({...form,...vals})
+    const changingTarget=vals.target!==undefined && vals.target!==form.target &&
+      parse(vals.target)?.origin!==parse(form.target)?.origin
+    // A browser answer, WS path and permission to ignore proxy exclusions apply
+    // only to the service that was selected when those options were confirmed.
+    const reset=changingTarget?{browser:'unknown' as const,wsPath:'',policy:form.policy==='all'?'compare' as const:form.policy}:{}
+    update({...form,...vals,...reset})
   }
   const choose = (id:AppID) => {
     if(id===form.app)return
@@ -156,12 +151,15 @@ export function NewCheck({info,form,update,run,defaultWatch,help,failure,dismiss
   }
   const start = (event: FormEvent) => {
     event.preventDefault()
-    if(!parse(form.target)){
+    const service=parse(form.target)
+    if(!service){
       setError('请填写有效域名或 HTTP(S) 地址，不能包含账号或密码。')
       document.getElementById('target')?.focus()
       return
     }
-    run({...form,watch:form.app==='custom'?0:form.watch})
+    const input={...form,target:service.origin,watch:form.app==='custom'?0:form.watch}
+    if(service.trimmed)update({...form,target:service.origin})
+    run(input)
   }
   const hasWSL=info.distros.length>0
   const local=envLabels[info.platform]||info.platform

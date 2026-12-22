@@ -10,6 +10,7 @@ import { initial, topicLabels, envLabels } from './types'
 import { AppMark, Modal, Spinner, Switch } from './common'
 import { PolicyFields } from './NewCheck'
 import { api,preview } from './bridge'
+import { parse, appliesToSite } from './target'
 
 export const guideIcons: Record<string,LucideIcon> = {app:Monitor,proxy:Network,dns:Globe2,ws:Radio,wsl:Terminal,tls:KeyRound,tcp:Wifi,http:Link}
 
@@ -17,7 +18,8 @@ export function Guides({ info, read, query, setQuery }:{
   info:Info; read:(id:string)=>void;query:string;setQuery:(s:string)=>void
 }) {
   const search=query.trim().toLowerCase()
-  const items=info.guides.filter(a=>[a.title,a.summary,...a.tags,...a.steps,...(a.sites||[]),topicLabels[a.topic]]
+  const site=search.includes('.') ? parse(search)?.hostname : undefined
+  const items=info.guides.filter(a=> appliesToSite(a,site) || [a.title,a.summary,...a.tags,...a.steps,...(a.sites||[]),topicLabels[a.topic]]
     .some(s=>s.toLowerCase().includes(search)))
   return <>
     <div className="search-field">
@@ -80,9 +82,24 @@ export function History({items,select,back,example,info}:{
   </>
 }
 
+declare const __LICENSE__: string
+
 export function Preferences({ settings, change, privacy, info }:{
   settings:Settings;change:(s:Settings)=>void;privacy:()=>void;info:Info
 }) {
+  const [notices,setNotices]=useState('')
+  const licenses=async()=>{
+    if (window.go?.main?.Native) {
+      try {
+        const file=await fetch('./NOTICES.txt')
+        if (file.ok) {
+          const text=await file.text()
+          if(text.startsWith('MIT License')){setNotices(text);return}
+        }
+      } catch { /* Source builds may lack the packaging step. */ }
+    }
+    setNotices(__LICENSE__)
+  }
   const patch=(s:Partial<Settings>)=>change({...settings,...s})
   return <div className="preferences">
     <section className="card settings-card">
@@ -107,9 +124,13 @@ export function Preferences({ settings, change, privacy, info }:{
     <section className="card settings-card">
       <div className="setting-row"><span><strong>数据与隐私</strong><small>不上传报告，不启用遥测。攻略库仅使用本地内容。</small></span>
         <button className="text-button" onClick={privacy}>查看说明<ChevronRight size={15}/></button></div>
-      <div className="setting-row"><span><strong>NetTrace {info.version}</strong><small>MIT 许可证 · Windows 11 与 WSL 2 预览版</small></span>
+      <div className="setting-row"><span><strong>NetTrace {info.version}</strong><small>Windows 11 与 WSL 2 · MIT 许可证</small></span>
         <button className="secondary" onClick={()=>change(initial)}>恢复默认设置</button></div>
     </section>
+    <button className="text-button" onClick={licenses}><BookOpen size={15}/>开源许可证与第三方声明</button>
+    {notices&&<Modal title="开源许可证与第三方声明" wide onClose={()=>setNotices('')}>
+      <div className="modal-content"><pre className="report-preview" tabIndex={0}>{notices}</pre></div>
+    </Modal>}
     <p className="muted-note"><ShieldCheck size={15}/>只在本机保存这些偏好，不保存诊断地址和结果。</p>
   </div>
 }

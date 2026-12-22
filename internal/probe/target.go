@@ -50,7 +50,7 @@ func ParseTarget(raw string) (Target, error) {
 	if addr, err := netip.ParseAddr(s); err == nil && addr.Is6() {
 		s = "[" + s + "]"
 	}
-	if !strings.Contains(s, "://") {
+	if head, _, _ := strings.Cut(s, "/"); !strings.HasSuffix(head, ":") || !strings.HasPrefix(s, head+"//") {
 		s = "https://" + s
 	}
 	u, err := url.Parse(s)

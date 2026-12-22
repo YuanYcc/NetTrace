@@ -65,14 +65,6 @@ func Analyze(report model.Report) []model.Finding {
 				add("ws_route_diff", "warning", kind, r.Name)
 			}
 		}
-		for _, ca := range env.Config.Certs {
-			if ca.State == "missing" {
-				add("cert_missing", "warning", kind, "")
-			}
-		}
-		if slices.Contains(env.Config.Notes, "git_insecure") {
-			add("git_insecure", "warning", kind, "")
-		}
 	}
 	for _, env := range report.Environments {
 		for _, r := range env.Routes {
@@ -101,17 +93,12 @@ func Analyze(report model.Report) []model.Finding {
 		if env.Kind == "wsl" && hostOK && !hasResponse(env) {
 			add("wsl_failed", "warning", env.Kind, "")
 		}
-		for _, code := range env.Config.Notes {
-			switch code {
-			case "env_conflict", "system_env_diff":
-				add(code, "info", env.Kind, "")
-			}
-		}
+
 		for _, r := range env.Routes {
 			if r.WS.State == probe.Notice {
 				add(r.WS.Code, "info", env.Kind, r.Name)
 			}
-			if r.HTTP.State == probe.Notice {
+			if r.HTTP.State == probe.Notice && r.HTTP.Code != "http_redirect" && r.HTTP.Code != "http_other" {
 				level := "info"
 				if r.HTTP.Code == "http_server" || r.HTTP.Code == "http_rate" {
 					level = "warning"
@@ -120,8 +107,42 @@ func Analyze(report model.Report) []model.Finding {
 			}
 		}
 	}
+	// Configuration alone cannot prove why a request failed. Keep measured
+	// route failures ahead of ambient configuration, and explicit HTTP
+	// failures ahead of unrelated proxy settings.
+	for _, env := range report.Environments {
+		if env.Error == "wsl_unavailable" {
+			continue
+		}
+		kind := env.Kind
+		for _, ca := range env.Config.Certs {
+			if ca.State == "missing" {
+				add("cert_missing", "warning", kind, "")
+			}
+		}
+		if slices.Contains(env.Config.Notes, "git_insecure") {
+			add("git_insecure", "warning", kind, "")
+		}
+		for _, code := range env.Config.Notes {
+			switch code {
+			case "env_conflict", "system_env_diff":
+				add(code, "info", env.Kind, "")
+			}
+		}
+	}
 	if report.Browser == "no" && anyOK {
 		add("browser_diff", "info", "", "")
+	}
+	// A neutral redirect or unsupported anonymous HEAD should not hide
+	// more specific evidence about an application.
+	if len(findings) == 0 && anyOK {
+		for _, env := range report.Environments {
+			for _, r := range env.Routes {
+				if r.HTTP.Code == "http_redirect" || r.HTTP.Code == "http_other" {
+					add(r.HTTP.Code, "info", env.Kind, r.Name)
+				}
+			}
+		}
 	}
 	if len(findings) == 0 {
 		if anyOK {

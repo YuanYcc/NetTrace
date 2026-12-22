@@ -12,6 +12,7 @@ import shutil
 import struct
 import subprocess
 import tarfile
+import time
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -21,6 +22,8 @@ VERSION = re.search(r'const Version = "([0-9.]+)"', (ROOT / "internal/model/mode
 RESOURCE_TOOL = "github.com/tc-hib/go-winres@v0.3.3"
 DESKTOP_TAGS = "production,desktop,wslbundle,wv2runtime.error"
 GO = shutil.which("go") or "go"
+# Keep archive dates stable for a given release, even when built from a source ZIP.
+EPOCH = int(os.environ.get("SOURCE_DATE_EPOCH", "1797897600"))
 
 
 def run(args, env=None, capture=False):
@@ -86,18 +89,18 @@ def check_pe(path, arch, gui):
     return binary
 
 
-def package_windows(filename, gui, cli, arch, env):
+def package_windows(filename, gui, cli, arch, notices):
     instructions = (ROOT / "build/windows/quickstart.txt").read_text(encoding="utf-8")
     entries = {
         "NetTrace.exe": check_pe(gui, arch, True),
         "cli/nettrace.exe": check_pe(cli, arch, False),
         "先读我.txt": instructions.replace("\n", "\r\n").encode("utf-8-sig"),
         "LICENSE": (ROOT / "LICENSE").read_bytes(),
-        "THIRD-PARTY-NOTICES.txt": third_party(env, True),
+        "THIRD-PARTY-NOTICES.txt": notices,
     }
     with zipfile.ZipFile(filename, "w") as z:
         for name, data in entries.items():
-            item = zipfile.ZipInfo(name)
+            item = zipfile.ZipInfo(name, time.gmtime(max(315532800, EPOCH))[:6])
             item.external_attr = (0o755 if name.endswith(".exe") else 0o644) << 16
             z.writestr(item, data, compress_type=zipfile.ZIP_DEFLATED, compresslevel=9)
     with zipfile.ZipFile(filename) as z:
@@ -119,6 +122,7 @@ def package_linux(filename, cli, env):
             for name, data in entries.items():
                 item = tarfile.TarInfo(name)
                 item.size = len(data)
+                item.mtime = EPOCH
                 item.mode = 0o755 if name == "nettrace" else 0o644
                 tar.addfile(item, io.BytesIO(data))
     with tarfile.open(filename) as tar:
@@ -141,13 +145,18 @@ def build(arch):
         build_go("nettrace", wsl_cli, linux)
         run([GO, "run", RESOURCE_TOOL, "make", "--in", "build/windows/winres.json", "--arch", arch,
              "--out", "cmd/desktop/resources", "--file-version", VERSION + ".0", "--product-version", VERSION + ".0"])
+        notices = third_party(win, True)
+        # A single-file download must carry its own license and third-party notices.
+        (ROOT / "frontend/dist/NOTICES.txt").write_bytes((ROOT / "LICENSE").read_bytes()+b"\n\n"+notices)
         build_go("desktop", gui, win, tags=DESKTOP_TAGS, gui=True)
         build_go("nettrace", cli, win, tags="wslbundle")
         windows_package = OUTPUT / f"NetTrace-{VERSION}-windows-{friendly}.zip"
         linux_package = OUTPUT / f"nettrace-{VERSION}-linux-{friendly}.tar.gz"
-        package_windows(windows_package, gui, cli, arch, win)
+        package_windows(windows_package, gui, cli, arch, notices)
+        standalone = OUTPUT / f"NetTrace-windows-{friendly}.exe"
+        shutil.copyfile(gui, standalone)
         package_linux(linux_package, wsl_cli, linux)
-        return [windows_package, linux_package]
+        return [standalone, windows_package, linux_package]
     finally:
         resource.unlink(missing_ok=True)
         companion.unlink(missing_ok=True)

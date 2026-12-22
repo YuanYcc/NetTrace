@@ -372,6 +372,7 @@ main { min-width:0; min-height:0; height:100%; overflow:auto; overscroll-behavio
 .insight.error {background:var(--red-tint);border-color:color-mix(in srgb,var(--red) 23%,var(--panel));--tone:var(--red)}
 .insight.ok {background:var(--green-tint);border-color:color-mix(in srgb,var(--green) 23%,var(--panel));--tone:var(--green)}
 .finding-icon {color:var(--tone);margin-top:3px}
+.advice-links {display:flex;align-items:center;gap:4px 25px;flex-wrap:wrap}
 .finding-content h2 {display:inline;font-size:18px;color:var(--ink);line-height:1.55}
 .finding-location {display:inline-block;margin-left:12px;font-size:12px;color:var(--tone);font-weight:550}
 .finding-content p,.secondary-findings p {font-size:13px;color:var(--text);margin-top:6px;line-height:1.8}

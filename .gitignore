@@ -1,36 +1,50 @@
+# Go binaries, cross builds and embedded resources
 /out/
 /release/
+/nettrace
+/desktop
+/companion
+/showcase
+/desktop-smoke.txt
+/internal/wsl/companion.bin
+/internal/wsl/testdata/service.bin
 *.exe
 *.syso
 *.test
 *.prof
-*.log
-.env*
+coverage.out
+.coverage
+
+# Frontend, local verification and Playwright
 node_modules/
 frontend/dist/
+frontend/showcase/
 frontend/.vite/
 frontend/test-results/
 frontend/playwright-report/
-internal/wsl/companion.bin
-.DS_Store
-*.local
+*.tsbuildinfo
 __pycache__/
+.venv/
 
-/internal/wsl/testdata/service.bin
-/desktop-smoke.txt
+# Local configuration and editor files
+.env
+.env.*
+!.env.example
+*.local
+*.log
+.DS_Store
+Thumbs.db
+.vs/
+.idea/
+.vscode/
 
-# Local reports and diagnostic captures
+# Local diagnostic reports and captures
 NetTrace-report*
 NetTrace-example*
 *.nettrace.json
 *.nettrace.md
+/reports/
 *.dmp
 *.etl
 *.pcap
 *.pcapng
-.vs/
-.idea/
-.vscode/
-.coverage
-coverage.out
-/frontend/showcase/

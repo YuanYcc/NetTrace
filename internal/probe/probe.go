@@ -171,8 +171,9 @@ func (p Plan) exchange(parent context.Context, r *Result, ws bool) {
 				return
 			}
 		default:
+			// Forward proxies do not have a separate handshake. A TCP
+			// connection alone does not verify that the proxy speaks HTTP.
 			absolute = true
-			r.Proxy = pass(start)
 		}
 	}
 	if p.target.Scheme == "https" {
@@ -220,14 +221,27 @@ func (p Plan) exchange(parent context.Context, r *Result, ws bool) {
 		return
 	}
 	code := res.StatusCode
-	if code == 407 && absolute {
+	if code == http.StatusSwitchingProtocols {
+		// This HEAD request did not ask to switch protocols.
+		r.HTTP = fail(start, "http_failed")
+		r.HTTP.HTTP = code
+		return
+	}
+	if code == http.StatusProxyAuthRequired && absolute {
 		r.Proxy = fail(start, "proxy_auth")
 		r.Proxy.HTTP = code
 		return
 	}
+	if absolute {
+		r.Proxy = Stage{State: OK}
+	}
 	r.HTTP = pass(start)
 	r.HTTP.HTTP = code
 	switch {
+	case code == http.StatusProxyAuthRequired:
+		r.HTTP.State = Fail
+		r.HTTP.Code = "proxy_auth"
+		return
 	case code == 401:
 		r.HTTP.Code = "http_auth"
 	case code == 403:
@@ -247,7 +261,7 @@ func (p Plan) exchange(parent context.Context, r *Result, ws bool) {
 }
 
 func baseHeaders() http.Header {
-	return http.Header{"User-Agent": {"NetTrace/1.0 (connectivity check)"}}
+	return http.Header{"User-Agent": {"NetTrace (connectivity check)"}}
 }
 
 type fixedConn struct{ net.Conn }

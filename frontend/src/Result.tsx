@@ -4,6 +4,7 @@ import {
   FileText, Globe2, Info, MonitorDot, RefreshCcw, ShieldCheck, TriangleAlert
 } from 'lucide-react'
 import { Compare } from './Compare'
+import { parse, appliesToSite } from './target'
 import { api, copy, save } from './bridge'
 import { AppMark, Modal, Spinner } from './common'
 import type { AppID, Environment, Finding, Format, Info as Metadata, Item, Route, StageKey } from './types'
@@ -63,11 +64,14 @@ function Details({ env }: { env: Environment }) {
   </div>
 }
 
-function Advice({ finding:f, guide }: {finding:Finding;guide:(id:string)=>void}) {
+function Advice({ finding:f, guide, related }: {finding:Finding;guide:(id:string)=>void;related?:{id:string;name:string}}) {
   return <>
     <p>{f.detail}</p>
     <ol className="steps">{f.steps.map(s=><li key={s}>{s}</li>)}</ol>
-    <button className="text-button" onClick={()=>guide(f.guide)}><BookOpen size={15}/>阅读相关攻略<ArrowRight size={14}/></button>
+    <div className="advice-links">
+      <button className="text-button" onClick={()=>guide(f.guide)}><BookOpen size={15}/>阅读相关攻略<ArrowRight size={14}/></button>
+      {related && <button className="text-button" onClick={()=>guide(related.id)}>{related.name} 排查指南<ChevronRight size={15}/></button>}
+    </div>
   </>
 }
 
@@ -83,6 +87,9 @@ export function Result({item,items,choose,info,guide,share,again}:{
   const Icon=levels[top.level]
   const title=info.apps.find(a=>a.id===r.app)!.name
   const fields=Object.keys(names) as StageKey[]
+  const site=parse(r.target)?.hostname
+  const specific=info.guides.find(a=>a.apps?.includes(r.app)) || info.guides.find(a=>appliesToSite(a,site))
+  const related=specific && {id:specific.id,name:info.apps.find(a=>specific.apps?.includes(a.id))?.name || '网站'}
   return <div className="result-content">
     {r.example&&<div role="status" className="example-banner"><Info size={17}/>示例报告 · 以下均为模拟数据，未实际检测你的设备。</div>}
     <div className="result-summary">
@@ -96,7 +103,7 @@ export function Result({item,items,choose,info,guide,share,again}:{
       <div className="finding-content">
         <h2>{top.title}</h2>
         {locationOf(top)&&<span className="finding-location">{locationOf(top)}</span>}
-        <Advice finding={top} guide={guide}/>
+        <Advice finding={top} guide={guide} related={related}/>
       </div>
     </section>
     <Compare key={item.id} current={item} items={items} info={info} choose={choose}/>

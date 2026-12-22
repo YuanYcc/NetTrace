@@ -8,7 +8,7 @@ import (
 
 func TestOrigin(t *testing.T) {
 	for _, tc := range []struct{ input, origin string }{
-		{"github.com", "https://github.com"}, {"  https://EXAMPLE.COM.:443/a?x=1#info  ", "https://example.com"},
+		{"github.com", "https://github.com"}, {"example.test/path?next=https://other.example", "https://example.test"}, {"  https://EXAMPLE.COM.:443/a?x=1#info  ", "https://example.com"},
 		{"http://localhost:3000/", "http://localhost:3000"}, {"[::1]:8080", "https://[::1]:8080"}, {"::1", "https://[::1]"},
 		{"例子.测试", "https://xn--fsqu00a.xn--0zwm56d"},
 	} {

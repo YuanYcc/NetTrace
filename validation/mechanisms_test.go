@@ -136,7 +136,7 @@ func TestG11HTTPReachability(t *testing.T) {
 		status int
 		code   string
 	}{
-		{200, "reached"}, {301, "reached"}, {401, "http_auth"}, {403, "http_forbidden"}, {405, "reached"}, {429, "http_rate"}, {502, "http_server"},
+		{200, "reached"}, {301, "http_redirect"}, {401, "http_auth"}, {403, "http_forbidden"}, {404, "http_other"}, {405, "http_other"}, {429, "http_rate"}, {502, "http_server"},
 	} {
 		t.Run(fmt.Sprint(tc.status), func(t *testing.T) {
 			l := setup(t)
