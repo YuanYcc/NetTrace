@@ -114,7 +114,7 @@ function App({info}: {info:Info}) {
   const again=()=>{
     if(result && source==='history'&&!result.report.example){
       const r=result.report
-      update({...makeInput(info,settings),app:r.app,target:r.target,browser:r.browser,watch:r.watch,policy:r.policy==='all'?'compare':r.policy})
+      update({...makeInput(info,settings),app:r.app,target:r.target,browser:r.browser,watch:r.watch,policy:r.policy==='all'?'compare':r.policy,launchContext:r.launchContext||'unknown'})
       if(r.wsRequested||r.environments.length>1)notify('请重新确认 WebSocket 路径和 WSL 选项')
     }
     go('check')
@@ -123,7 +123,7 @@ function App({info}: {info:Info}) {
     if(!result || result.report.example)return
     const r=result.report
     update({...makeInput(info,settings),app,target:r.target,browser:r.browser,
-      policy:r.policy==='all'?'compare':r.policy,watch:settings.watch,distro:'',wsPath:''})
+      policy:r.policy==='all'?'compare':r.policy,watch:settings.watch,distro:'',wsPath:'',repoPath:'',launchContext:'unknown'})
     go('check')
     notify('已保留相同目标地址，请确认选项后开始诊断')
   }

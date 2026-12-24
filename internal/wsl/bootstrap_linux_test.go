@@ -19,7 +19,7 @@ func TestLinuxBootstrap(t *testing.T) {
 		t.Skip("builds a companion executable")
 	}
 	bin := filepath.Join(t.TempDir(), "nettrace-companion")
-	cmd := exec.Command("go", "build", "-o", bin, "../../cmd/companion")
+	cmd := exec.Command("go", "build", "-buildvcs=false", "-o", bin, "../../cmd/companion")
 	if b, err := cmd.CombinedOutput(); err != nil {
 		t.Fatal(err, string(b))
 	}
@@ -41,7 +41,7 @@ func TestLinuxBootstrap(t *testing.T) {
 	defer stop()
 	cmd = exec.CommandContext(ctx, "/bin/sh", "-c", script)
 	started := false
-	result, e := exchange(cmd, model.Request{App: "codex", Watch: 1, Policy: "direct", Target: s.URL, WSPath: "/socket'$()"}, payload, func() { started = true })
+	result, e := exchange(ctx, cmd, model.Request{App: "codex", Watch: 1, Policy: "direct", Target: s.URL, WSPath: "/socket'$()"}, payload, func() { started = true })
 	if e != nil || !started || len(result.Routes) != 1 || result.Routes[0].HTTP.HTTP != 204 || result.Routes[0].WS.HTTP != 403 {
 		t.Fatal(e, result)
 	}

@@ -4,8 +4,8 @@ import {
   Activity, ArrowRight, Check, ChevronDown, ChevronRight, CircleHelp, Globe2, Info as InfoIcon, Laptop,
   MonitorDot, PanelsTopLeft, SlidersHorizontal, TriangleAlert
 } from 'lucide-react'
-import type { AppID, Info, Input, Policy, Settings } from './types'
-import { browserLabels, envLabels, policyLabels } from './types'
+import type { AppID, Info, Input, LaunchContext, Policy, Settings } from './types'
+import { browserLabels, envLabels, launchLabels, policyLabels } from './types'
 import { AppMark, Modal, Selected, Switch } from './common'
 import { Relay } from './Relay'
 import { preview } from './bridge'
@@ -13,7 +13,7 @@ import { parse } from './target'
 
 export function makeInput(info: Info, settings: Settings): Input {
   return {app:'codex',target:info.apps[0].targets[0],browser:'unknown',distro:'',
-    policy:settings.policy,timeout:settings.timeout,watch:settings.watch,wsPath:''}
+    policy:settings.policy,timeout:settings.timeout,watch:settings.watch,wsPath:'',repoPath:'',launchContext:'unknown'}
 }
 
 function TargetField({ form, patch, info, error, onHelp }: {
@@ -85,7 +85,7 @@ export function PolicyFields({ value, patch, defaults }: {
   return <>
     <label className="setting-row">
       <span><strong>{defaults?'默认连接路径':'连接路径'}</strong>
-        <small>{value.policy==='compare'?'分别尝试直连和适用的手动代理。':value.policy==='direct'?'跳过已配置的代理。':value.policy==='proxy'?'无适用代理时不发送请求。':'也测试被 NO_PROXY 等规则排除的代理。'}</small>
+        <small>{value.policy==='compare'?'分别尝试直连和适用的手动代理。':value.policy==='direct'?'跳过已配置的代理。':value.policy==='proxy'?'不直连目标；无适用代理时不发送请求。SOCKS5 仍可能在本机解析目标域名，SOCKS5H 由代理解析。':'也测试被 NO_PROXY 等规则排除的代理。'}</small>
       </span>
       <select value={value.policy} onChange={e=>patch({policy:e.target.value as Policy})}>
         {Object.entries(policyLabels).filter(([id])=>!defaults||id!=='all').map(([id,name])=><option key={id} value={id}>{name}</option>)}
@@ -108,6 +108,12 @@ function Advanced({ form, save, close }: {form:Input; save:(x:Partial<Input>)=>v
   return <Modal title="诊断选项" onClose={close}>
     <div className="modal-content">
       <PolicyFields value={draft} patch={patch}/>
+      <label className="setting-row">
+        <span><strong>应用启动方式（自述）</strong><small>App launch context · 标注对照记录，不代表 NetTrace 在该应用内部运行。</small></span>
+        <select value={draft.launchContext||'unknown'} onChange={e=>patch({launchContext:e.target.value as LaunchContext})}>
+          {Object.entries(launchLabels).map(([id,label])=><option key={id} value={id}>{label}</option>)}
+        </select>
+      </label>
       {!!draft.watch && draft.app!=='custom' && <label className="setting-row">
         <span><strong>进程观测时长</strong><small>请在这段时间内回到应用重新连接。</small></span>
         <select value={draft.watch} onChange={e=>patch({watch:Number(e.target.value)})}>
@@ -147,7 +153,7 @@ export function NewCheck({info,form,update,run,defaultWatch,help,failure,dismiss
   const choose = (id:AppID) => {
     if(id===form.app)return
     const app=info.apps.find(a=>a.id===id)!
-    patch({app:id,target:app.targets[0]||'',wsPath:'',browser:'unknown'})
+    patch({app:id,target:app.targets[0]||'',wsPath:'',browser:'unknown',repoPath:'',launchContext:'unknown'})
   }
   const start = (event: FormEvent) => {
     event.preventDefault()
@@ -157,14 +163,20 @@ export function NewCheck({info,form,update,run,defaultWatch,help,failure,dismiss
       document.getElementById('target')?.focus()
       return
     }
-    const input={...form,target:service.origin,watch:form.app==='custom'?0:form.watch}
+    const input={...form,target:service.origin,watch:form.app==='custom'?0:form.watch,repoPath:form.app==='git'?form.repoPath?.trim():undefined}
     if(service.trimmed)update({...form,target:service.origin})
     run(input)
   }
   const hasWSL=info.distros.length>0
   const local=envLabels[info.platform]||info.platform
   const watch=form.app!=='custom' && !!form.watch
-  const activeOptions=form.policy!=='compare'||form.wsPath||form.timeout!==6
+  const activeOptions=form.policy!=='compare'||form.wsPath||form.timeout!==6||form.launchContext&&form.launchContext!=='unknown'
+  const [repoPickError,setRepoPickError]=useState(false)
+  const selectRepo=async()=>{
+    setRepoPickError(false)
+    try { const path=await window.go?.main?.Native.SelectRepo(); if(path)patch({repoPath:path}) }
+    catch{setRepoPickError(true)}
+  }
   return <>
     <form className="diagnostic-panel" onSubmit={start}>
       <div className="panel-intro">
@@ -187,6 +199,14 @@ export function NewCheck({info,form,update,run,defaultWatch,help,failure,dismiss
             </div>
           </div>
         </div>
+        {form.app==='git'&&<div className="repo-field stacked-field">
+          <label htmlFor="repo">Git 本地仓库目录 <small>选填 · Repository folder</small></label>
+          <div className="repo-input"><input id="repo" value={form.repoPath||''} autoComplete="off" spellCheck={false}
+            placeholder="本地绝对目录（Absolute path）" onChange={e=>patch({repoPath:e.target.value})}/>
+            {window.go?.main?.Native&&<button type="button" className="secondary" onClick={selectRepo}>选择文件夹</button>}</div>
+          {repoPickError&&<small role="alert" className="error">无法打开文件夹选择器，可以直接输入目录。</small>}
+          <small>仅只读查询所选目录中的 Git 网络配置；未选择时使用 NetTrace 启动目录。目录不会写入报告或传给 WSL。</small>
+        </div>}
         <div className="section-rule"/>
         <div className="options-section">
           <div className="option-row">
@@ -218,7 +238,10 @@ export function NewCheck({info,form,update,run,defaultWatch,help,failure,dismiss
           <SlidersHorizontal size={17}/>诊断选项{activeOptions&&<span className="option-dot"/>}
         </button>
         <div className="launch">
-          <span className="path-label">{form.wsPath?'含 WebSocket · ':''}{policyLabels[form.policy]}</span>
+          <span className="path-label visually-hidden">{form.wsPath?'含 WebSocket · ':''}{policyLabels[form.policy]}</span>
+          <label className="route-picker"><span>本次连接路径</span><select aria-label="本次连接路径" value={form.policy} onChange={e=>patch({policy:e.target.value as Policy})}>
+            {Object.entries(policyLabels).filter(([id])=>id!=='all'||form.policy==='all').map(([id,name])=><option key={id} value={id}>{name}</option>)}
+          </select>{form.policy==='proxy'&&<small>不直连目标；SOCKS5 可能本机解析 DNS。</small>}</label>
           <button type="submit" className="primary launch-button"><Activity size={19}/>{preview?'体验示例诊断':'开始诊断'}<ArrowRight size={17}/></button>
         </div>
       </div>

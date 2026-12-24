@@ -30,12 +30,24 @@ func (n *Native) Save(id, format string, reveal bool) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	if format != "md" && format != "json" {
-		return false, errors.New("请选择 Markdown 或 JSON 格式")
-	}
 	name := "NetTrace-report"
 	if id == "example" {
 		name = "NetTrace-example"
+	}
+	return n.saveFile(data, format, name)
+}
+
+func (n *Native) SaveComparison(a, b, format string, reveal, english bool) (bool, error) {
+	data, err := n.session.ExportComparison(a, b, format, reveal, english)
+	if err != nil {
+		return false, err
+	}
+	return n.saveFile(data, format, "NetTrace-comparison")
+}
+
+func (n *Native) saveFile(data, format, name string) (bool, error) {
+	if format != "md" && format != "json" {
+		return false, errors.New("请选择 Markdown 或 JSON 格式")
 	}
 	file, err := runtime.SaveFileDialog(n.ctx, runtime.SaveDialogOptions{
 		Title: "保存诊断报告", DefaultFilename: name + "." + format,
@@ -61,10 +73,26 @@ func (n *Native) Copy(id, format string, reveal bool) error {
 	if err != nil {
 		return err
 	}
+	return n.copyText(text)
+}
+
+func (n *Native) CopyComparison(a, b, format string, reveal, english bool) error {
+	text, err := n.session.ExportComparison(a, b, format, reveal, english)
+	if err != nil {
+		return err
+	}
+	return n.copyText(text)
+}
+
+func (n *Native) copyText(text string) error {
 	if runtime.ClipboardSetText(n.ctx, text) != nil {
 		return errors.New("剪贴板暂不可用，请重试或保存文件")
 	}
 	return nil
+}
+
+func (n *Native) SelectRepo() (string, error) {
+	return runtime.OpenDirectoryDialog(n.ctx, runtime.OpenDialogOptions{Title: "选择需要排查的本地 Git 仓库"})
 }
 
 func main() {

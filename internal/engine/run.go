@@ -51,13 +51,15 @@ func RunWithProgress(ctx context.Context, j model.Job, remote Companion, update 
 	out := model.Report{
 		Schema: model.Schema, Version: model.Version, Created: start.UTC(), App: j.App,
 		Target: j.Service.Origin(), Scheme: j.Service.Scheme, Trimmed: j.Service.Trimmed,
-		Browser: j.Browser, Policy: j.Policy, WSRequested: j.WSPath != "", Watch: j.Watch,
+		Browser: j.Browser, Policy: j.Policy, WSRequested: j.WSPath != "", Watch: j.Watch, LaunchContext: j.LaunchContext,
 	}
 	var wsl <-chan model.Environment
 	if j.Distro != "" && remote != nil {
 		ch := make(chan model.Environment, 1)
 		go func() {
-			result := remote(ctx, j, func() { signal("wsl", true) })
+			remoteJob := j
+			remoteJob.RepoPath = "" // host paths must never cross the WSL boundary
+			result := remote(ctx, remoteJob, func() { signal("wsl", true) })
 			signal("wsl", false)
 			ch <- result
 		}()
@@ -84,7 +86,7 @@ func RunWithProgress(ctx context.Context, j model.Job, remote Companion, update 
 }
 
 func Local(ctx context.Context, j model.Job, ready Window) model.Environment {
-	cfg := adapter.Inspect(ctx, j.Spec, j.Service)
+	cfg := adapter.InspectWithRepo(ctx, j.Spec, j.Service, j.RepoPath)
 	return runRoutes(ctx, j, Platform(), cfg, probe.Client{Timeout: time.Duration(j.Timeout) * time.Second}, ready)
 }
 

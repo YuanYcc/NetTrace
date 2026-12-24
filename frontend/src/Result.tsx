@@ -8,7 +8,7 @@ import { parse, appliesToSite } from './target'
 import { api, copy, save } from './bridge'
 import { AppMark, Modal, Spinner } from './common'
 import type { AppID, Environment, Finding, Format, Info as Metadata, Item, Route, StageKey } from './types'
-import { browserLabels, envLabels, routeLabels } from './types'
+import { browserLabels, envLabels, routeLabels, launchLabels, gitContextLabels, environmentErrorLabels } from './types'
 
 const names: Record<StageKey,string> = {dns:'DNS',tcp:'TCP',proxy:'代理',tls:'TLS',http:'HTTP',ws:'WebSocket'}
 const meaning: Record<StageKey,string> = {
@@ -57,6 +57,8 @@ function Details({ env }: { env: Environment }) {
     {!!observed.matches?.length && <p>远端匹配　{observed.matches.map(m=>
       (m.scope==='target'?'目标地址':'代理地址')+' · '+matches[m.state]).join('，')}</p>}
     <p>代理来源　{proxies}</p>
+    {cfg.gitContext&&<p>Git 配置范围　{gitContextLabels[cfg.gitContext]}</p>}
+    {env.routes?.map(r=>r.targetDNS?<p key={'dns'+r.name}>{routeLabels[r.name]}　目标 DNS：{r.dnsMode==='proxy'?'代理端解析（本机未验证）':'本机解析'} · {stateText[r.targetDNS.state]} {r.targetDNS.code}</p>:null)}
     {!!cfg.bypassed?.length && <p>命中例外　{cfg.bypassed.map(p=>routeLabels[p]).join('、')}</p>}
     {cfg.certs?.map(c=><p key={c.source}>证书设置　{c.source} · {c.state==='missing'?'文件不可用':c.state==='unchecked'?'已指定，未检查文件':'已指定'}</p>)}
     {cfg.notes?.filter(n=>n!=='bypass').map(n=><p key={n}>{notes[n]||n}</p>)}
@@ -82,6 +84,9 @@ function locationOf(f:Finding) {
 export function Result({item,items,choose,info,guide,share,again}:{
   item:Item;items:Item[];choose:(a:AppID)=>void;info:Metadata;guide:(id:string)=>void;share:()=>void;again:()=>void
 }) {
+  const [pair,setPair]=useState<Item>()
+  const [notice,setNotice]=useState('')
+  useEffect(()=>{if(notice){const t=window.setTimeout(()=>setNotice(''),3000);return ()=>window.clearTimeout(t)}},[notice])
   const r=item.report
   const top=r.findings[0]
   const Icon=levels[top.level]
@@ -96,6 +101,7 @@ export function Result({item,items,choose,info,guide,share,again}:{
       <AppMark app={r.app}/><strong>{title}</strong><span className="origin">{r.target}</span>
       <span className="browser-answer"><Globe2 size={15}/>浏览器{browserLabels[r.browser]==='不确定'?'情况不确定':browserLabels[r.browser]}（自述）</span>
       <span className="runtime">{(r.duration/1000).toFixed(1)} 秒</span>
+      {r.launchContext&&r.launchContext!=='unknown'&&<span className="browser-answer">启动方式（自述）：{launchLabels[r.launchContext]}</span>}
     </div>
     {r.trimmed&&<p className="subtle">已移除路径、参数和片段，仅检测服务根地址。</p>}
     <section className={'insight '+top.level}>
@@ -106,7 +112,9 @@ export function Result({item,items,choose,info,guide,share,again}:{
         <Advice finding={top} guide={guide} related={related}/>
       </div>
     </section>
-    <Compare key={item.id} current={item} items={items} info={info} choose={choose}/>
+    <Compare key={item.id} current={item} items={items} info={info} choose={choose} exportPair={setPair}/>
+    {pair&&<Share item={item} other={pair} close={()=>setPair(undefined)} toast={setNotice}/>}
+    {notice&&<div className="toast" role="status"><Check size={16}/>{notice}</div>}
     <section className="card results-panel">
       <div className="card-title"><h2>连接路径对照</h2><span className="chip">独立探针</span></div>
       <div className="table-wrap" tabIndex={0} role="region" aria-label="连接步骤对照表">
@@ -114,7 +122,7 @@ export function Result({item,items,choose,info,guide,share,again}:{
           <thead><tr><th scope="col">环境与路径</th>{fields.map(k=><th scope="col" title={meaning[k]} key={k}>{names[k]}</th>)}</tr></thead>
           <tbody>
             {r.environments.map(e=>e.error?
-              <tr key={e.kind}><th scope="row">{envLabels[e.kind]}</th><td colSpan={6}>{e.error==='no_proxy'?'没有适用的代理，未发出请求':'未取得该环境的诊断结果'}</td></tr>:
+              <tr key={e.kind}><th scope="row">{envLabels[e.kind]}</th><td colSpan={6}>{environmentErrorLabels[e.error]||'未取得该环境的诊断结果'}</td></tr>:
               e.routes?.map(route=><tr key={e.kind+route.name}>
                 <th scope="row">{envLabels[e.kind]} <span>· {routeLabels[route.name]}{route.bypassed?'（例外）':''}</span></th>
                 {fields.map(k=><Cell key={k} field={k} route={route} plain={r.scheme==='http'}/>)}
@@ -126,7 +134,7 @@ export function Result({item,items,choose,info,guide,share,again}:{
     </section>
     <section className="card results-panel">
       <div className="card-title"><h2><MonitorDot size={18}/>应用连接与配置</h2><span className="chip">{r.watch?'观测 '+r.watch+' 秒':'只读配置'}</span></div>
-      {r.environments.filter(e=>e.error!=='wsl_unavailable').map(e=><Details env={e} key={e.kind}/>)}
+      {r.environments.filter(e=>!e.error||e.error==='no_proxy').map(e=><Details env={e} key={e.kind}/>)}
       <p className="table-note">配置来自本次启动环境和可读取的设置。{r.watch?'仅匹配同用户的进程名和远端地址，可能遗漏短连接或由 Node 启动的应用。':''}探针和 TCP 状态都无法证明应用已经登录或请求成功。</p>
     </section>
     {r.findings.length>1&&<section className="card secondary-findings">
@@ -143,7 +151,8 @@ export function Result({item,items,choose,info,guide,share,again}:{
   </div>
 }
 
-export function Share({item,close,toast}: {item:Item;close:()=>void;toast:(s:string)=>void}) {
+export function Share({item,other,close,toast}: {item:Item;other?:Item;close:()=>void;toast:(s:string)=>void}) {
+  const [english,setEnglish]=useState(false)
   const [format,setFormat]=useState<Format>('md')
   const [reveal,setReveal]=useState(false)
   const [text,setText]=useState('')
@@ -153,31 +162,34 @@ export function Share({item,close,toast}: {item:Item;close:()=>void;toast:(s:str
   useEffect(()=>{
     let live=true
     setText('');setCopied(false);setError('')
-    api.Export(item.id,format,reveal).then(s=>{if(live)setText(s)}).catch(()=>{if(live)setError('预览失败，请返回后重试。')})
+    const request=other?api.ExportComparison(item.id,other.id,format,reveal,english):api.Export(item.id,format,reveal)
+    request.then(s=>{if(live)setText(s)}).catch(()=>{if(live)setError('预览失败，请返回后重试。')})
     return ()=>{live=false}
-  },[format,reveal,item.id])
+  },[format,reveal,item.id,other?.id,english])
   const doExport=async(asFile:boolean)=>{
     setBusy(true);setError('')
     try{
       if(asFile){
-        if(await save(item.id,format,reveal)){close();toast('报告已保存')}
+        if(await save(item.id,format,reveal,other?.id,english)){close();toast('报告已保存')}
       }else{
-        await copy(item.id,format,reveal)
+        await copy(item.id,format,reveal,other?.id,english)
         setCopied(true)
       }
     }catch{setError(asFile?'无法保存，请检查文件扩展名和目录权限。':'无法访问剪贴板，可以选中报告手动复制。')}
     finally{setBusy(false)}
   }
-  return <Modal title={item.report.example?'导出示例报告':'导出诊断报告'} onClose={close} wide>
+  return <Modal title={other?'导出双记录对照报告':item.report.example?'导出示例报告':'导出诊断报告'} onClose={close} wide>
     <div className="modal-content">
       <div className="share-bar">
         <div className="segmented small" role="group" aria-label="报告格式">
           <button aria-pressed={format==='md'} onClick={()=>setFormat('md')}>Markdown</button>
           <button aria-pressed={format==='json'} onClick={()=>setFormat('json')}>JSON</button>
         </div>
+        {other&&<label className="check-label"><input type="checkbox" checked={english} onChange={e=>setEnglish(e.target.checked)}/>English comparison / 英文对照</label>}
         <label className="check-label"><input type="checkbox" checked={reveal} onChange={e=>setReveal(e.target.checked)}/>包含目标地址</label>
       </div>
       <pre tabIndex={0} className="report-preview" aria-label="报告预览">{text||(!error&&<Spinner/>)}</pre>
+      {other&&english&&format==='json'&&<p className="subtle">Comparison labels are translated; the original records retain their original wording.</p>}
       <p className="privacy-note"><ShieldCheck size={17}/>{reveal?'报告会显示目标域名或 IP 和端口，请在分享前检查。':'已隐藏目标地址。不会包含代理地址、证书路径、账号或密钥。'}</p>
       {error&&<p className="error" role="alert">{error}</p>}
     </div>

@@ -41,6 +41,7 @@ const help = `NetTrace · 应用网络对照诊断
 
 check 默认比较直连和适用代理，会向指定服务发送匿名 HEAD /。
 只检查你有权访问的服务。不会发送登录信息，不跟随跳转。
+SOCKS5 探针按本地 DNS 解析目标，SOCKS5H 把域名交给代理；应用实际语义可能不同。
 文本、Markdown 和 JSON 都默认隐藏目标地址。`
 
 func main() {
@@ -97,6 +98,8 @@ func run(ctx context.Context, args []string, out, errOut io.Writer) int {
 		f.IntVar(&r.Timeout, "timeout", 6, "每次解析或请求的秒数上限 1–30")
 		f.BoolVar(&useWSL, "wsl", false, "对照首个可用 WSL 2 发行版（仅 Windows）")
 		f.StringVar(&r.Distro, "distro", "", "指定 WSL 2 发行版并启用对照（仅 Windows）")
+		f.StringVar(&r.RepoPath, "repo", "", "Git 本地仓库绝对目录（不写入报告，仅本机）")
+		f.StringVar(&r.LaunchContext, "launch-context", "", "应用启动方式（自述）：standalone_terminal | integrated_terminal | desktop | extension | other")
 	}
 	if command != "guides" {
 		f.StringVar(&format, "format", "text", "text | md | json")

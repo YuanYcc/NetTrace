@@ -11,7 +11,7 @@ func note(title, detail, guide string, steps ...string) advice {
 }
 
 var catalog = map[string]advice{
-	"wsl_proxy_loopback": note("WSL 连不上本机代理", "Windows 的请求有响应，WSL 中指向回环地址的代理连接失败。两边的 localhost 可能指向不同的系统。", "wsl",
+	"wsl_proxy_loopback": note("WSL 连不上本机代理", "Windows 同类回环代理路径有 HTTP 响应，WSL 的回环代理连接失败。两边的 localhost 可能指向不同的系统；未确认代理地址和端口完全相同。", "wsl",
 		"在 Windows 确认代理软件还在运行，核对它显示的监听端口。",
 		"在 WSL 核对代理地址和网络模式。如果使用 NAT，先向管理员确认可访问的宿主地址。",
 		"从同一终端重新打开应用再试。不要为了排查把代理开放给整个局域网。"),
@@ -19,6 +19,13 @@ var catalog = map[string]advice{
 		"展开对照表，查看 WSL 最早失败的一步。", "在同一发行版中核对 DNS、代理和证书配置后重试。"),
 	"wsl_unavailable": note("未能完成 WSL 对照", "本机结果仍可查看。此轮没有可用的 WSL 探针结果。", "wsl",
 		"确认已安装并能打开所选 WSL 2 发行版。", "检查发行版是否允许在临时目录运行程序，或直接在其中使用 Linux 版 CLI。"),
+	"wsl_bundle_missing":     note("安装包缺少 WSL 探针", "本机结果仍可查看。没有执行 WSL 诊断。", "wsl", "重新获取完整发行包，或者直接在 WSL 中运行 Linux 版 CLI。"),
+	"wsl_distro_unavailable": note("找不到可用的所选 WSL 2 发行版", "发行版可能已被移除、未安装或暂时无法枚举。没有取得 WSL 样本。", "wsl", "在 Windows 运行 wsl -l -v 检查发行版状态，并重新选择。"),
+	"wsl_launch_failed":      note("WSL 探针未能启动或正常退出", "没有取得 WSL 样本；这不表示目标网络不可达。", "wsl", "手动打开所选 WSL 2 发行版，确认临时目录允许执行程序，或者使用 Linux 版 CLI。"),
+	"wsl_timeout":            note("等待 WSL 探针超时", "诊断可能尚未运行完毕，本机结果仍可查看。", "wsl", "先确认发行版能够启动，再适度延长超时重试。"),
+	"wsl_response_invalid":   note("WSL 探针返回无效结果", "未接受不符合报告协议的数据，无法判断 WSL 网络状态。", "wsl", "确认使用完整且版本匹配的发行包，再重试。"),
+	"target_dns_failed":      note("SOCKS5 本地目标解析失败", "这条路径采用本地 DNS 解析目标；没有通过代理连接目标。代理地址的 DNS 和 TCP 另有记录。", "dns", "检查本地 DNS 与应用实际使用的代理解析方式。SOCKS5H 会将域名交给代理。"),
+	"target_dns_timeout":     note("SOCKS5 本地目标解析超时", "本地 DNS 未能及时解析目标。未改用 SOCKS5H 或发出目标连接。", "dns", "核对本地 DNS 和代理配置，稍后重试。"),
 	"no_proxy": note("没有可用的代理路径", "本轮选择了仅代理，但没有找到适用于目标的手动代理。未尝试直连。", "proxy",
 		"检查系统代理、应用代理和 NO_PROXY。自动配置脚本不会执行。", "如果网络政策允许，可改为对照直连后重试。"),
 	"dns_failed":        note("没能找到服务器地址", "域名解析没有得到可用地址，尚未建立连接。", "dns", "确认目标域名拼写正确，企业内网站点可能需要先连接 VPN。", "比较本机和 WSL 的 DNS 设置，确认它们能使用同一网络。"),
@@ -86,6 +93,8 @@ func Label(code string) string {
 		return a.title
 	}
 	switch code {
+	case "dns_via_proxy":
+		return "由代理解析目标；未单独验证 DNS"
 	case "ip_literal":
 		return "输入为 IP，无需解析"
 	}

@@ -641,3 +641,24 @@ tbody tr:hover {background:var(--subtle)}
 
 .time-badges {display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
 .time-badges span {font-size:13px;color:var(--brand);background:var(--tint);padding:6px 12px;border-radius:8px;font-variant-numeric:tabular-nums}
+/* Explicit run policy, even when the advanced modal is closed. */
+.visually-hidden {position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.route-picker {display:flex;flex-direction:column;gap:3px;align-items:flex-start;max-width:210px;min-width:0}
+.route-picker span {font-size:11px;color:var(--muted)}
+.route-picker select {width:100%;min-width:0;max-width:210px;font-size:12px;min-height:35px;padding-block:5px}
+.repo-field {margin-block:5px 9px;border-top:0;padding-top:5px}
+.repo-input {display:flex;gap:8px;width:100%;min-width:0}
+.repo-input input {flex:1;min-width:0}
+.repo-input button {white-space:nowrap}
+.compare-summary {margin:0 23px 12px;font-size:13px;line-height:1.55;overflow-wrap:anywhere}
+.compare-summary p {margin:5px 0 0}
+.comparison th,.comparison td {overflow-wrap:anywhere}
+@media(max-width:620px){
+ .action-row {flex-wrap:wrap}
+ .action-row .launch {flex:1 1 100%;justify-content:space-between;gap:8px}
+ .route-picker {flex:1}
+ .compare-summary {margin-inline:16px}
+ .repo-input {flex-wrap:wrap}
+}
+
+.route-picker small {font-size:11px;color:var(--muted);line-height:1.35}

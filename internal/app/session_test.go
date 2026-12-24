@@ -23,6 +23,9 @@ func TestSession(t *testing.T) {
 	if s.Example().Report.Example != true || len(s.items) != 0 {
 		t.Fatal("example in real history")
 	}
+	if finds := s.Example().Report.Findings; len(finds) == 0 || finds[0].Code != "wsl_proxy_loopback" {
+		t.Fatal("example should retain a genuine paired proxy scenario")
+	}
 	url := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(204) }))
 	defer url.Close()
 	var first, last string

@@ -9,8 +9,31 @@ permissions:
   contents: read
 
 jobs:
-  package:
+  verify-existing-checks:
     if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - name: Require successful checks of this exact commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Read existing CI results. This step never triggers a workflow.
+          for workflow in checks.yml wsl.yml; do
+            rows="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow "$workflow" --commit "$GITHUB_SHA" --limit 1 --json headSha,status,conclusion)"
+            if ! jq -e --arg sha "$GITHUB_SHA" 'length == 1 and .[0].headSha == $sha and .[0].status == "completed" and .[0].conclusion == "success"' <<<"$rows" >/dev/null; then
+              echo "::error::Latest run of $workflow for $GITHUB_SHA must have succeeded; no publishing or new CI was requested by this check."
+              exit 1
+            fi
+          done
+
+  package:
+    needs: verify-existing-checks
     runs-on: ubuntu-latest
     timeout-minutes: 15
     outputs:
@@ -53,8 +76,70 @@ jobs:
           retention-days: 1
           compression-level: 0
 
-  publish:
+  windows-package-smoke:
     needs: package
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            arch: x64
+          - os: windows-11-arm
+            arch: arm64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@v5
+        with:
+          name: checked-release
+          path: release
+      - name: Verify and launch the actual Windows release ZIP
+        env:
+          VERSION: ${{ needs.package.outputs.version }}
+          PACKAGE_ARCH: ${{ matrix.arch }}
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $zipName = "NetTrace-$env:VERSION-windows-$env:PACKAGE_ARCH.zip"
+          $zip = Join-Path release $zipName
+          $hashLine = @(Get-Content release/SHA256SUMS.txt | Where-Object { $_.EndsWith("  $zipName") })
+          if ($hashLine.Count -ne 1) { throw 'Package checksum not found' }
+          $expected = ($hashLine[0] -split '  ', 2)[0]
+          if ((Get-FileHash -Algorithm SHA256 $zip).Hash -ne $expected) { throw 'ZIP checksum mismatch' }
+          $root = Join-Path $env:RUNNER_TEMP 'nettrace-release-smoke'
+          Expand-Archive -LiteralPath $zip -DestinationPath $root
+          $cli = Join-Path $root 'cli/nettrace.exe'
+          $gui = Join-Path $root 'NetTrace.exe'
+          $version = & $cli version
+          if ($LASTEXITCODE -ne 0 -or "$version" -ne "NetTrace $env:VERSION") { throw 'CLI version mismatch' }
+          $json = & $cli selftest --format json
+          if ($LASTEXITCODE -ne 0) { throw 'Packaged CLI selftest failed' }
+          $report = ($json -join "`n") | ConvertFrom-Json
+          if ($report.environments[0].routes[0].http.http -ne 204) { throw 'Loopback selftest incorrect' }
+          $p = Start-Process -FilePath $gui -WorkingDirectory $root -PassThru
+          try {
+            $opened = $false
+            for ($i = 0; $i -lt 30; $i++) {
+              Start-Sleep -Seconds 1
+              $p.Refresh()
+              if ($p.HasExited) { throw "Packaged GUI exited: $($p.ExitCode)" }
+              if ($p.MainWindowHandle -ne 0 -and $p.MainWindowTitle -eq 'NetTrace' -and $p.Responding) {
+                $opened = $true
+                break
+              }
+            }
+            if (-not $opened) { throw 'Packaged GUI did not open a responding NetTrace window' }
+          } finally {
+            $p.Refresh()
+            if (-not $p.HasExited) {
+              [void]$p.CloseMainWindow()
+              if (-not $p.WaitForExit(5000)) { Stop-Process -Id $p.Id -Force }
+            }
+          }
+          Write-Output 'Actual release ZIP: checksum, CLI version, loopback selftest and GUI window startup verified.'
+
+  publish:
+    needs: [package, windows-package-smoke]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

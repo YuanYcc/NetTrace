@@ -20,12 +20,13 @@ import (
 
 // Plan retains secrets only until the probe is complete. Only the Result is exported.
 type Plan struct {
-	client   Client
-	target   Target
-	endpoint Target
-	protocol string
-	wsPath   string
-	initial  Result
+	client      Client
+	target      Target
+	endpoint    Target
+	protocol    string
+	socksTarget string
+	wsPath      string
+	initial     Result
 }
 
 func (p Plan) Peers() []netip.AddrPort { return p.initial.Peers }
@@ -48,7 +49,7 @@ func ProxyEndpoint(raw string) (Target, string, error) {
 		if u.Port() == "" {
 			t.Port = 1080
 		}
-		return t, "socks5", err
+		return t, u.Scheme, err
 	}
 	return Target{}, "", ErrTarget
 }
@@ -71,15 +72,48 @@ func (c Client) Prepare(ctx context.Context, t Target, r Route, wsPath string) P
 			return p
 		}
 	}
+	// Preserve curl/libcurl's local versus proxy-side target DNS semantics.
+	// Neither variant supplies authentication or performs a direct target connection.
+	switch p.protocol {
+	case "socks5":
+		p.initial.DNSMode = "local"
+		p.initial.TargetDNS = &Stage{State: Skip}
+	case "socks5h":
+		p.initial.DNSMode = "proxy"
+		p.initial.TargetDNS = &Stage{State: Skip, Code: "dns_via_proxy"}
+		p.socksTarget = t.Authority()
+		if _, err := netip.ParseAddr(t.Host); err == nil {
+			p.initial.TargetDNS.Code = "ip_literal"
+		}
+	}
 	p.initial.Peers, p.initial.DNS = c.lookup(ctx, p.endpoint)
 	if p.protocol != "" {
+		// Mixed DNS answers aren't evidence of a loopback-only proxy.
+		p.initial.Loopback = len(p.initial.Peers) > 0
 		for _, addr := range p.initial.Peers {
-			if addr.Addr().IsLoopback() {
-				p.initial.Loopback = true
+			if !addr.Addr().IsLoopback() {
+				p.initial.Loopback = false
+				break
 			}
 		}
 		if p.initial.DNS.State == Fail {
 			p.initial.DNS.Code = "proxy_dns"
+		}
+	}
+	if p.initial.DNSMode == "local" && len(p.initial.Peers) > 0 && ctx.Err() == nil {
+		peers, stage := c.lookup(ctx, t)
+		if stage.State == Fail {
+			if stage.Code == "dns_timeout" {
+				stage.Code = "target_dns_timeout"
+			} else {
+				stage.Code = "target_dns_failed"
+			}
+		}
+		p.initial.TargetDNS = &stage
+		if len(peers) > 0 {
+			// One sampled destination IP for a bounded SOCKS handshake; keep
+			// original hostname for HTTP/TLS. Never export the selected IP.
+			p.socksTarget = peers[0].String()
 		}
 	}
 	return p
@@ -142,13 +176,18 @@ func (p Plan) exchange(parent context.Context, r *Result, ws bool) {
 			}
 		}
 		switch {
-		case p.protocol == "socks5":
+		case p.protocol == "socks5" || p.protocol == "socks5h":
+			if p.socksTarget == "" {
+				// Proxy TCP may still be healthy. No address to tunnel to;
+				// do not fall back to remote DNS after a local lookup failure.
+				return
+			}
 			d, e := proxy.SOCKS5("tcp", p.endpoint.Authority(), nil, fixedConn{conn})
 			if e != nil {
 				r.Proxy = fail(start, "proxy_config")
 				return
 			}
-			conn, err = d.(proxy.ContextDialer).DialContext(ctx, "tcp", p.target.Authority())
+			conn, err = d.(proxy.ContextDialer).DialContext(ctx, "tcp", p.socksTarget)
 			if err != nil {
 				r.Proxy = fail(start, "proxy_tunnel")
 				return

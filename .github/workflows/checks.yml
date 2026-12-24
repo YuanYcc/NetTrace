@@ -57,7 +57,10 @@ jobs:
           $arch = go env GOARCH
           Write-Output "Testing $arch on $((Get-CimInstance Win32_OperatingSystem).Caption)"
           if ($env:RUNNER_ARCH -eq 'ARM64' -and $arch -ne 'arm64') { throw 'Expected a native ARM64 build' }
-          go run github.com/tc-hib/go-winres@v0.3.3 make --in build/windows/winres.json --arch $arch --out cmd/desktop/resources --file-version 0.1.0.0 --product-version 0.1.0.0
+          $versionLine = go run ./cmd/nettrace version
+          if ($LASTEXITCODE -ne 0 -or "$versionLine" -notmatch '^NetTrace ([0-9]+\.[0-9]+\.[0-9]+)$') { throw 'Could not determine project version' }
+          $resourceVersion = $Matches[1] + '.0'
+          go run github.com/tc-hib/go-winres@v0.3.3 make --in build/windows/winres.json --arch $arch --out cmd/desktop/resources --file-version $resourceVersion --product-version $resourceVersion
           if ($LASTEXITCODE -ne 0) { throw 'Icon or manifest build failed' }
           $env:GOOS = 'linux'
           go build -trimpath -ldflags '-s -w' -o internal/wsl/companion.bin ./cmd/companion

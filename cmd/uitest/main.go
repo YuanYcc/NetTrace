@@ -45,10 +45,12 @@ func main() {
 			return
 		}
 		var data struct {
-			Input  model.Request `json:"input"`
-			ID     string        `json:"id"`
-			Format string        `json:"format"`
-			Reveal bool          `json:"reveal"`
+			Input   model.Request `json:"input"`
+			ID      string        `json:"id"`
+			Other   string        `json:"other"`
+			English bool          `json:"english"`
+			Format  string        `json:"format"`
+			Reveal  bool          `json:"reveal"`
 		}
 		if json.NewDecoder(io.LimitReader(r.Body, 4096)).Decode(&data) != nil {
 			w.WriteHeader(400)
@@ -63,6 +65,10 @@ func main() {
 			out = session.Example()
 		case "/Export":
 			out, err = session.Export(data.ID, data.Format, data.Reveal)
+		case "/Compare":
+			out, err = session.Compare(data.ID, data.Other)
+		case "/ExportComparison":
+			out, err = session.ExportComparison(data.ID, data.Other, data.Format, data.Reveal, data.English)
 		case "/Progress":
 			out = session.Progress()
 		case "/Cancel":
@@ -71,7 +77,7 @@ func main() {
 			session.Clear()
 		case "/Check":
 			j, e := data.Input.Validate()
-			if e != nil || j.Target != origin || j.Distro != "" || j.Policy != "direct" || j.Watch > 8 || (j.WSPath != "" && j.WSPath != "/ws-denied") {
+			if e != nil || j.Target != origin || j.Distro != "" || j.RepoPath != "" || j.Policy != "direct" || j.Watch > 8 || (j.WSPath != "" && j.WSPath != "/ws-denied") {
 				http.Error(w, "测试仅支持本机直连", 400)
 				return
 			}

@@ -80,6 +80,9 @@ func markdown(r model.Report, plain bool) string {
 	line("\n- 应用　%s", app.Name)
 	line("- 目标　%s（%s）", target, strings.ToUpper(r.Scheme))
 	line("- 浏览器　%s（用户反馈）", Names[r.Browser])
+	if r.LaunchContext != "" {
+		line("- 应用启动方式（自述）　%s", launchLabel(r.LaunchContext))
+	}
 	policy := r.Policy
 	if policy == "direct" {
 		policy = "direct-mode"
@@ -137,9 +140,21 @@ func markdown(r model.Report, plain bool) string {
 		}
 	}
 	line("\n代理路径的 DNS 和 TCP 指向代理本身。HTTP 只测试匿名 HEAD /，不跟随跳转。")
+	for _, e := range r.Environments {
+		for _, route := range e.Routes {
+			if route.TargetDNS == nil {
+				continue
+			}
+			mode := "本地解析（仅尝试首个地址）"
+			if route.DNSMode == "proxy" {
+				mode = "由代理解析，未单独验证"
+			}
+			line("- %s · %s · 目标 DNS：%s · %s", Names[e.Kind], Names[route.Name], mode, stage(*route.TargetDNS))
+		}
+	}
 	heading("进程观测与配置")
 	for _, e := range r.Environments {
-		if e.Error == "wsl_unavailable" {
+		if strings.HasPrefix(e.Error, "wsl_") {
 			line("- WSL　未取得样本")
 			continue
 		}
@@ -160,6 +175,9 @@ func markdown(r model.Report, plain bool) string {
 			if route.IPv4 != "" && route.IPv6 != "" {
 				line("  - %s · IPv4 %s · IPv6 %s", Names[route.Name], route.IPv4, route.IPv6)
 			}
+		}
+		if e.Config.GitContext != "" {
+			line("  - Git 配置范围　%s", gitLabel(e.Config.GitContext))
 		}
 		for _, c := range e.Config.Certs {
 			line("  - CA %s · %s", c.Source, c.State)

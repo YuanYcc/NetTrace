@@ -32,11 +32,17 @@ func Analyze(report model.Report) []model.Finding {
 		findings = append(findings, model.Finding{Code: code, Level: level, Title: a.title, Detail: a.detail, Steps: a.steps, Guide: a.guide, Environment: env, Route: route})
 	}
 	hostOK, anyOK := false, false
+	hostLoopbackOK := map[string]bool{}
 	for _, env := range report.Environments {
 		if hasResponse(env) {
 			anyOK = true
 			if env.Kind == "windows" {
 				hostOK = true
+				for _, r := range env.Routes {
+					if r.Name != "direct" && r.Loopback && r.Reached() {
+						hostLoopbackOK[r.Name] = true
+					}
+				}
 			}
 		}
 	}
@@ -55,7 +61,7 @@ func Analyze(report model.Report) []model.Finding {
 			}
 		}
 		for _, r := range env.Routes {
-			if kind == "wsl" && hostOK && r.Loopback && r.TCP.State == probe.Fail {
+			if kind == "wsl" && r.Name != "direct" && hostLoopbackOK[r.Name] && r.Loopback && r.TCP.State == probe.Fail {
 				add("wsl_proxy_loopback", "warning", kind, r.Name)
 			}
 			if direct && r.Bypassed && !r.Reached() {
@@ -111,7 +117,7 @@ func Analyze(report model.Report) []model.Finding {
 	// route failures ahead of ambient configuration, and explicit HTTP
 	// failures ahead of unrelated proxy settings.
 	for _, env := range report.Environments {
-		if env.Error == "wsl_unavailable" {
+		if strings.HasPrefix(env.Error, "wsl_") {
 			continue
 		}
 		kind := env.Kind

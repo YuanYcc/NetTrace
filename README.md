@@ -43,11 +43,13 @@ NetTrace helps you identify where those differences come from.
 
 ## Features
 
+> The v0.2.0 source candidate strengthens SOCKS DNS diagnostics and WSL evidence, allows explicit Git repository scope and supports two-record comparison exports. The links above continue to point to the latest published stable release. See [comparison and privacy boundaries](docs/comparison.md) and [changelog](CHANGELOG.md), and [candidate validation](docs/validation-v0.2.0.md).
+
 - **Cross-environment diagnostics** — Compare Windows and WSL 2, direct connections and proxies (system proxy, environment variables and application settings).
 - **Connection testing** — Check DNS, TCP, TLS, HTTP and optional WebSocket handshakes.
 - **Process observation** — Observe matching TCP connections from supported applications.
 - **Actionable recommendations** — Get practical troubleshooting steps.
-- **Shareable reports** — Export privacy-conscious Markdown or JSON reports for GitHub Issues.
+- **Shareable reports** — Export privacy-conscious Markdown or JSON reports for GitHub Issues, including two runs of the same service in the v0.2.0 candidate.
 - **Offline guides** — Access built-in troubleshooting articles without an internet connection.
 
 ## Supported applications
@@ -75,8 +77,7 @@ Windows 11 normally includes the required Microsoft Edge WebView2 runtime.
 > [!IMPORTANT]
 > The current build is not code-signed, so Windows SmartScreen may warn on first launch. Download only from this repository and verify your download against `SHA256SUMS.txt` on the release page. Do not disable system protection.
 
-> The current desktop interface is available in Simplified Chinese.
-> English documentation is available here.
+> The desktop UI and ordinary single-record reports remain primarily Simplified Chinese. English documentation and optional English two-record Markdown exports are available with the v0.2.0 candidate.
 
 ### Quick interface reference
 

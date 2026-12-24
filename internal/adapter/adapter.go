@@ -46,10 +46,11 @@ type Cert struct {
 	State  string `json:"state"`
 }
 type Facts struct {
-	Proxies  []string `json:"proxies"`
-	Bypassed []string `json:"bypassed"`
-	Certs    []Cert   `json:"certs"`
-	Notes    []string `json:"notes"`
+	Proxies    []string `json:"proxies"`
+	Bypassed   []string `json:"bypassed"`
+	Certs      []Cert   `json:"certs"`
+	Notes      []string `json:"notes"`
+	GitContext string   `json:"gitContext,omitempty"`
 }
 
 type Snapshot struct {
@@ -134,6 +135,10 @@ func proxyValue(get func(string) string, t probe.Target) string {
 }
 
 func Inspect(ctx context.Context, spec Spec, t probe.Target) Snapshot {
+	return InspectWithRepo(ctx, spec, t, "")
+}
+
+func InspectWithRepo(ctx context.Context, spec Spec, t probe.Target, repo string) Snapshot {
 	s := Snapshot{Facts: Facts{Proxies: []string{}, Bypassed: []string{}, Certs: []Cert{}, Notes: []string{}}}
 	s.add("env", proxyValue(os.Getenv, t), exception(t, value(os.Getenv, "NO_PROXY")))
 	key := strings.ToUpper(t.Scheme) + "_PROXY"
@@ -143,7 +148,9 @@ func Inspect(ctx context.Context, spec Spec, t probe.Target) Snapshot {
 	for _, key := range spec.CAKeys {
 		s.cert(key, os.Getenv(key))
 	}
-	if spec.Inspect != nil {
+	if spec.ID == "git" && repo != "" {
+		gitWithRepo(ctx, t, &s, repo)
+	} else if spec.Inspect != nil {
 		spec.Inspect(ctx, t, &s)
 	}
 	system(t, &s)

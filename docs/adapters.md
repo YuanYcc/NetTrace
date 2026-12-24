@@ -24,4 +24,4 @@
 3. 更新 [前端类型](../frontend/src/types.ts)、[图标](../frontend/src/common.tsx)、首页排版和 [离线攻略](../internal/guide/articles.json)。补上命令行说明和新图标的许可。
 4. 用临时配置、回环服务和独立进程验证成功、故障、配置缺失、取消、没有匹配进程和分享脱敏。覆盖 WSL 前后以及界面键盘交互，确保新应用不会被误报为已登录。
 
-现有 Git 适配器按当前工作目录查询 `git config --get-urlmatch`。要看仓库级设置，请在对应仓库中启动 CLI。Claude Code 仅读取用户级 `settings.json` 中的网络相关设置。Codex 检查启动环境、CA 配置和匹配的 TCP 状态。适配器都无法替代应用自身的业务日志。
+Git 适配器默认按 NetTrace 当前工作目录查询 `git config --get-urlmatch`。桌面选择 Git 后可以选择本地仓库目录，命令行等效参数为 `nettrace check --app git --repo <本地仓库的绝对路径>`。显式目录会通过 `git -C` 查询经允许的三个网络配置键，仍按 Git 正常的系统、全局、仓库及适用配置规则读取；不是仅读取 local scope，也不代表已读取运行中的 Git 进程环境。无效或不可读取的仓库上下文会标为无法确认，不静默当作指定仓库成功。仓库路径不进入诊断历史、报告或 WSL 伴随助手。UNC 路径和 Windows 网络驱动器不受支持。Claude Code 仅读取用户级 `settings.json` 中的网络相关设置。Codex 检查启动环境、CA 配置和匹配的 TCP 状态。适配器都无法替代应用自身的业务日志。

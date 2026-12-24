@@ -140,3 +140,42 @@ func (s *Session) Export(id, format string, reveal bool) (string, error) {
 	}
 	return "", errors.New("此报告已从本次会话中清除")
 }
+
+// pairedReports obtains a consistent pair from in-memory history. The examples
+// and same-record requests never become genuine comparisons.
+func (s *Session) pairedReports(a, b string) (model.Report, model.Report, error) {
+	if a == b || a == "example" || b == "example" {
+		return model.Report{}, model.Report{}, errors.New("请选择两份不同的实际记录")
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var first, second model.Report
+	for _, item := range s.items {
+		if item.ID == a {
+			first = item.Report
+		}
+		if item.ID == b {
+			second = item.Report
+		}
+	}
+	if first.Target == "" || second.Target == "" {
+		return model.Report{}, model.Report{}, errors.New("记录已从本次会话中清除")
+	}
+	return first, second, nil
+}
+
+func (s *Session) Compare(a, b string) (report.Comparison, error) {
+	first, second, err := s.pairedReports(a, b)
+	if err != nil {
+		return report.Comparison{}, err
+	}
+	return report.Compare(first, second, false)
+}
+
+func (s *Session) ExportComparison(a, b, format string, reveal, english bool) (string, error) {
+	first, second, err := s.pairedReports(a, b)
+	if err != nil {
+		return "", err
+	}
+	return report.RenderComparison(first, second, format, reveal, english)
+}

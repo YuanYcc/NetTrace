@@ -66,6 +66,11 @@ func claude(_ context.Context, t probe.Target, s *Snapshot) {
 }
 
 func git(ctx context.Context, t probe.Target, s *Snapshot) {
+	gitWithRepo(ctx, t, s, "")
+}
+
+func gitWithRepo(ctx context.Context, t probe.Target, s *Snapshot, repo string) {
+	s.GitContext = "unavailable"
 	bin, e := exec.LookPath("git")
 	if e != nil {
 		s.note("git_missing")
@@ -73,12 +78,58 @@ func git(ctx context.Context, t probe.Target, s *Snapshot) {
 	}
 	ctx, stop := context.WithTimeout(ctx, 3*time.Second)
 	defer stop()
+	args := []string{}
+	var env []string
+	if repo != "" {
+		if !ValidRepoPath(repo) {
+			return
+		}
+		local, err := filepath.EvalSymlinks(repo)
+		if err != nil || !ValidRepoPath(local) {
+			return
+		}
+		info, err := os.Stat(local)
+		if err != nil || !info.IsDir() {
+			return
+		}
+		args = []string{"-C", local}
+		// Do not let location overrides inherited from NetTrace make us claim
+		// that an explicitly selected repository was inspected when it was not.
+		for _, entry := range os.Environ() {
+			key, _, _ := strings.Cut(entry, "=")
+			switch strings.ToUpper(key) {
+			case "GIT_DIR", "GIT_COMMON_DIR", "GIT_WORK_TREE", "GIT_CONFIG":
+				continue
+			}
+			env = append(env, entry)
+		}
+	}
+	command := func(arguments ...string) *exec.Cmd {
+		cmd := exec.CommandContext(ctx, bin, append(append([]string{}, args...), arguments...)...)
+		cmd.Env = env
+		return cmd
+	}
+	if repo != "" {
+		// Verify that this directory is inside a real worktree or a bare repo.
+		// No repository paths, stdout errors, or arbitrary settings are retained.
+		cmd := command("rev-parse", "--is-inside-work-tree", "--is-bare-repository")
+		hide(cmd)
+		data, err := cmd.Output()
+		status := strings.Fields(string(data))
+		if err != nil || len(status) != 2 || (status[0] != "true" && status[1] != "true") {
+			return
+		}
+		s.GitContext = "repository"
+	} else {
+		s.GitContext = "process"
+	}
 	read := func(key string) (string, bool) {
-		cmd := exec.CommandContext(ctx, bin, "config", "--get-urlmatch", key, t.Origin()+"/")
+		cmd := command("config", "--get-urlmatch", key, t.Origin()+"/")
 		hide(cmd)
 		pipe, err := cmd.StdoutPipe()
 		if err != nil || cmd.Start() != nil {
 			s.note("git_unreadable")
+			s.GitContext = "unavailable"
 			return "", false
 		}
 		data, err := io.ReadAll(io.LimitReader(pipe, 8193))
@@ -86,6 +137,7 @@ func git(ctx context.Context, t probe.Target, s *Snapshot) {
 		if e := cmd.Wait(); e != nil || err != nil || len(data) > 8192 {
 			if cmd.ProcessState == nil || cmd.ProcessState.ExitCode() != 1 || err != nil || len(data) > 8192 {
 				s.note("git_unreadable")
+				s.GitContext = "unavailable"
 			}
 			return "", false
 		}

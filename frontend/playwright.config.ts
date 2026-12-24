@@ -10,7 +10,7 @@ export default defineConfig({
     baseURL:'http://127.0.0.1:4319',
     viewport:{width:1152,height:760},
     reducedMotion:'reduce',
-    launchOptions: existsSync('/usr/bin/chromium') ? {executablePath:'/usr/bin/chromium'} : {},
+    launchOptions: process.env.NETTRACE_CHROMIUM_PATH ? {executablePath:process.env.NETTRACE_CHROMIUM_PATH} : existsSync('/usr/lib/chromium/chromium') ? {executablePath:'/usr/bin/chromium'} : {},
   },
   webServer: {
     command:'go run -tags uitest ../cmd/uitest',

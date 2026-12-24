@@ -12,18 +12,20 @@ import (
 	"nettrace/internal/probe"
 )
 
-const Version = "0.1.0"
+const Version = "0.2.0"
 const Schema = "nettrace.report/v1"
 
 type Request struct {
-	App     string `json:"app"`
-	Target  string `json:"target"`
-	Browser string `json:"browser"` // yes, no or unknown. Self-reported, never a browser probe.
-	WSPath  string `json:"wsPath"`
-	Timeout int    `json:"timeout"`
-	Watch   int    `json:"watch"`
-	Policy  string `json:"policy"`
-	Distro  string `json:"distro,omitempty"` // Windows-only opt in
+	App           string `json:"app"`
+	Target        string `json:"target"`
+	Browser       string `json:"browser"` // yes, no or unknown. Self-reported, never a browser probe.
+	WSPath        string `json:"wsPath"`
+	Timeout       int    `json:"timeout"`
+	Watch         int    `json:"watch"`
+	Policy        string `json:"policy"`
+	Distro        string `json:"distro,omitempty"`        // Windows-only opt in
+	RepoPath      string `json:"repoPath,omitempty"`      // optional, Git host only; never part of a report
+	LaunchContext string `json:"launchContext,omitempty"` // user-reported target application launch context
 }
 
 type Job struct {
@@ -69,6 +71,12 @@ func (r Request) Validate() (Job, error) {
 	if len(r.Distro) > 256 || strings.ContainsAny(r.Distro, "\x00\r\n") {
 		return Job{}, errors.New("WSL 发行版名称无效")
 	}
+	if r.RepoPath != "" && (r.App != "git" || !adapter.ValidRepoPath(r.RepoPath)) {
+		return Job{}, errors.New("Git 仓库目录必须是本地绝对路径")
+	}
+	if r.LaunchContext != "" && !slices.Contains([]string{"unknown", "standalone_terminal", "integrated_terminal", "desktop", "extension", "other"}, r.LaunchContext) {
+		return Job{}, errors.New("应用启动方式无效")
+	}
 	r.Target = t.Origin()
 	return Job{r, t, spec}, nil
 }
@@ -93,21 +101,22 @@ type Finding struct {
 }
 
 type Report struct {
-	Schema       string        `json:"schema"`
-	Version      string        `json:"version"`
-	Created      time.Time     `json:"created"`
-	Duration     int64         `json:"duration"`
-	App          string        `json:"app"`
-	Browser      string        `json:"browser"`
-	Target       string        `json:"target,omitempty"`
-	Scheme       string        `json:"scheme"`
-	Trimmed      bool          `json:"trimmed"`
-	Policy       string        `json:"policy"`
-	WSRequested  bool          `json:"wsRequested"`
-	Watch        int           `json:"watch"`
-	Environments []Environment `json:"environments"`
-	Findings     []Finding     `json:"findings"`
-	Example      bool          `json:"example,omitempty"`
+	Schema        string        `json:"schema"`
+	Version       string        `json:"version"`
+	Created       time.Time     `json:"created"`
+	Duration      int64         `json:"duration"`
+	App           string        `json:"app"`
+	LaunchContext string        `json:"launchContext,omitempty"`
+	Browser       string        `json:"browser"`
+	Target        string        `json:"target,omitempty"`
+	Scheme        string        `json:"scheme"`
+	Trimmed       bool          `json:"trimmed"`
+	Policy        string        `json:"policy"`
+	WSRequested   bool          `json:"wsRequested"`
+	Watch         int           `json:"watch"`
+	Environments  []Environment `json:"environments"`
+	Findings      []Finding     `json:"findings"`
+	Example       bool          `json:"example,omitempty"`
 }
 
 // Share removes even the normalized origin unless the user opts in.
