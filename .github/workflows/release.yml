@@ -58,8 +58,12 @@ jobs:
         run: |
           set -euo pipefail
           version="$(out/amd64/linux/nettrace version | cut -d' ' -f2)"
-          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
-          cp ".github/releases/v$version.md" release/notes.md
+          [[ "$version" =~ ^([0-9]+\.[0-9]+\.[0-9]+)(-[0-9A-Za-z.-]+)?$ ]]
+          if [[ -f ".github/releases/v$version.md" ]]; then
+            cp ".github/releases/v$version.md" release/notes.md
+          else
+            cp ".github/releases/v${BASH_REMATCH[1]}.md" release/notes.md
+          fi
           out/amd64/linux/nettrace selftest --format json
           cd release
           sha256sum --check SHA256SUMS.txt

@@ -18,7 +18,8 @@ import zipfile
 ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = ROOT / "release"
 WORK = ROOT / "out"
-VERSION = re.search(r'const Version = "([0-9.]+)"', (ROOT / "internal/model/model.go").read_text(encoding="utf-8"))[1]
+VERSION = re.search(r'const Version = "([0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?)"', (ROOT / "internal/model/model.go").read_text(encoding="utf-8"))[1]
+BASE_VERSION = VERSION.split("-", 1)[0]
 RESOURCE_TOOL = "github.com/tc-hib/go-winres@v0.3.3"
 DESKTOP_TAGS = "production,desktop,wslbundle,wv2runtime.error"
 GO = shutil.which("go") or "go"
@@ -144,7 +145,7 @@ def build(arch):
         build_go("companion", companion, linux)
         build_go("nettrace", wsl_cli, linux)
         run([GO, "run", RESOURCE_TOOL, "make", "--in", "build/windows/winres.json", "--arch", arch,
-             "--out", "cmd/desktop/resources", "--file-version", VERSION + ".0", "--product-version", VERSION + ".0"])
+             "--out", "cmd/desktop/resources", "--file-version", BASE_VERSION + ".0", "--product-version", BASE_VERSION + ".0"])
         notices = third_party(win, True)
         # A single-file download must carry its own license and third-party notices.
         (ROOT / "frontend/dist/NOTICES.txt").write_bytes((ROOT / "LICENSE").read_bytes()+b"\n\n"+notices)
@@ -160,6 +161,7 @@ def build(arch):
     finally:
         resource.unlink(missing_ok=True)
         companion.unlink(missing_ok=True)
+        (ROOT / "frontend/dist/NOTICES.txt").unlink(missing_ok=True)
 
 
 def main():

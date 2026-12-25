@@ -222,8 +222,8 @@ to access the CLI.
 # Compare Claude Code across Windows and WSL
 .\cli\nettrace.exe check --app claude --wsl
 
-# Diagnose GitHub connectivity
-.\cli\nettrace.exe check --app git --target github.com
+# Diagnose GitHub connectivity with optional repo scope and launch context
+.\cli\nettrace.exe check --app git --target github.com --repo C:\path\to\repo --launch-context terminal
 
 # Export a Markdown report
 .\cli\nettrace.exe check --app git --format md --out report.md

@@ -61,7 +61,7 @@ func Analyze(report model.Report) []model.Finding {
 			}
 		}
 		for _, r := range env.Routes {
-			if kind == "wsl" && r.Name != "direct" && hostLoopbackOK[r.Name] && r.Loopback && r.TCP.State == probe.Fail {
+			if kind == "wsl" && r.Name != "direct" && (hostLoopbackOK[r.Name] || hostLoopbackOK["system"]) && r.Loopback && r.TCP.State == probe.Fail {
 				add("wsl_proxy_loopback", "warning", kind, r.Name)
 			}
 			if direct && r.Bypassed && !r.Reached() {
