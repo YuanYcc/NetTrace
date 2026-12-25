@@ -32,7 +32,7 @@
 只想先看看效果可以点右上角的「查看示例」。示例不会检测设备，也不会进入诊断记录。
 
 > [!IMPORTANT]
-> 程序免安装，无需管理员权限。当前版本未做代码签名。请从本仓库下载，可用发行页的 `SHA256SUMS.txt` 核对，不要关闭系统防护。Windows 11 通常已带 [Microsoft Edge WebView2](https://developer.microsoft.com/microsoft-edge/webview2/)。企业网络若禁止直连，开始前选择「诊断选项 → 仅适用代理」。
+> 程序免安装，无需管理员权限。当前版本未做代码签名。请从本仓库下载，可用发行页的 `SHA256SUMS.txt` 核对，不要关闭系统防护。Windows 11 通常已带 [Microsoft Edge WebView2](https://developer.microsoft.com/microsoft-edge/webview2/)。企业网络若禁止直连，开始前直接在首页将路径策略选为「仅适用代理」。
 
 ## 能看出什么
 
@@ -100,7 +100,7 @@ Windows 上代理正常，但 WSL 2 中提示连接被拒绝，可能与回环�
 .\cli\nettrace.exe apps
 .\cli\nettrace.exe check --app codex --browser yes --watch 8
 .\cli\nettrace.exe check --app claude --wsl --policy proxy
-.\cli\nettrace.exe check --app git --target github.com --format md --out NetTrace-report.md
+.\cli\nettrace.exe check --app git --target github.com --repo C:\path\to\repo --launch-context terminal --format md --out NetTrace-report.md
 .\cli\nettrace.exe guides --target github.com --topic tls
 .\cli\nettrace.exe check --help
 ```

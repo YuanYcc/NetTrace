@@ -3,7 +3,15 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['.github/workflows/wsl.yml', 'internal/wsl/**', 'cmd/companion/**']
+    paths:
+      - '.github/workflows/wsl.yml'
+      - 'internal/wsl/**'
+      - 'cmd/companion/**'
+      - 'internal/probe/**'
+      - 'internal/engine/**'
+      - 'internal/adapter/**'
+      - 'internal/model/**'
+      - 'internal/observe/**'
 
 permissions:
   contents: read

@@ -1,8 +1,8 @@
 # NetTrace v0.2.0 本地候选验证 / Local candidate verification
 
-本报告记录 2026-12-24 的本地候选验证；没有推送 GitHub、发布正式版本或触发 GitHub Actions。历史 v0.1.0 真机证据见 [validation.md](validation.md)，不能当成 v0.2.0 的真机证据。
+本报告记录 2026-12-24 的候选验证；对应提交 `7207600` 已推送并发布为 `v0.2.0-preview.1` 预发布版本（当时带有 `[skip ci]`，未触发 GitHub Actions）。历史 v0.1.0 真机证据见 [validation.md](validation.md)，不能当成 v0.2.0 的真机证据。
 
-基线 commit：`20d0691006f03e2ced859fb821ba22e5291c5d39`。本次验收代码 commit：`0eeda84cdeca767d183a055ecf3d681fe70caf3e`。随后文档仅记录验收证据，不改变已验证的应用代码。
+基线 commit：`20d0691006f03e2ced859fb821ba22e5291c5d39`。随后的 `v0.2.0-preview.2` 修复分支通过 GitHub Actions CI 进行验证。
 
 ## 已实测通过 / Passed
 
@@ -35,4 +35,4 @@
 - Windows x64/ARM64 原生 WebView2 启动、真实文件选择窗口、剪贴板和真实 WSL 2 仍需实际 Windows 复验。Linux 交叉编译、浏览器验证和隔离 Linux 助手均不能代替这些测试。
 - 新发版工作流的真实 Windows ZIP 启动检查未运行；需要维护者自行决定何时执行已配置的实际 runner。该流程不会主动触发另一条 CI。
 - 主图形界面和普通单记录报告仍以简体中文为主；双记录导出增加英文选项。自动无障碍扫描不意味着覆盖所有读屏软件行为。
-- 未使用真实 Codex/Claude 等账号或生产服务验证任何登录；没有推送、创建线上 Release 或修改生产设置。
+- 未使用真实 Codex/Claude 等账号或生产服务验证任何登录；`v0.2.0-preview.1` 为预发布版本，未替换 `v0.1.0` 正式版本，原生 Windows / WSL 2 验证需通过 GitHub Actions CI 完成。
