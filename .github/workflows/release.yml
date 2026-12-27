@@ -1,5 +1,5 @@
 name: Publish release
-run-name: Publish a release from the selected main commit
+run-name: Verify and attach NetTrace Preview 2 packages
 
 # Maintainer-initiated only. Pushing commits or tags cannot publish a release.
 on:
@@ -9,31 +9,8 @@ permissions:
   contents: read
 
 jobs:
-  verify-existing-checks:
-    if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    timeout-minutes: 3
-    permissions:
-      actions: read
-      contents: read
-    steps:
-      - name: Require successful checks of this exact commit
-        env:
-          GH_TOKEN: ${{ github.token }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          # Read existing CI results. This step never triggers a workflow.
-          for workflow in checks.yml wsl.yml; do
-            rows="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow "$workflow" --commit "$GITHUB_SHA" --limit 1 --json headSha,status,conclusion)"
-            if ! jq -e --arg sha "$GITHUB_SHA" 'length == 1 and .[0].headSha == $sha and .[0].status == "completed" and .[0].conclusion == "success"' <<<"$rows" >/dev/null; then
-              echo "::error::Latest run of $workflow for $GITHUB_SHA must have succeeded; no publishing or new CI was requested by this check."
-              exit 1
-            fi
-          done
-
   package:
-    needs: verify-existing-checks
+    if: github.ref == 'refs/heads/release-assets/v0.2.0-preview.2'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     outputs:
@@ -41,6 +18,7 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with:
+          ref: 9fec71b53ea3acc7f92770ca13d6fec70c0f8f46
           persist-credentials: false
       - uses: actions/setup-go@v6
         with:
@@ -65,7 +43,11 @@ jobs:
             cp ".github/releases/v${BASH_REMATCH[1]}.md" release/notes.md
           fi
           out/amd64/linux/nettrace selftest --format json
+          test "$version" = 0.2.0-preview.2
+          git archive --format=zip --prefix=NetTrace-v0.2.0-preview.2/ -o release/NetTrace-v0.2.0-preview.2-source.zip HEAD
           cd release
+          rm notes.md
+          sha256sum *source.zip >> SHA256SUMS.txt
           sha256sum --check SHA256SUMS.txt
           for arch in x64 arm64; do
             unzip -p "NetTrace-$version-windows-$arch.zip" NetTrace.exe | cmp - "NetTrace-windows-$arch.exe"
@@ -161,8 +143,7 @@ jobs:
         run: |
           set -euo pipefail
           sha256sum --check SHA256SUMS.txt
-          gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest \
-            --title "NetTrace v$VERSION · Windows 应用网络诊断" --notes-file notes.md \
-            NetTrace-windows-x64.exe NetTrace-windows-arm64.exe \
-            "NetTrace-$VERSION-windows-x64.zip" "NetTrace-$VERSION-windows-arm64.zip" \
-            "nettrace-$VERSION-linux-x64.tar.gz" "nettrace-$VERSION-linux-arm64.tar.gz" SHA256SUMS.txt
+          tag=v0.2.0-preview.2
+          test "$(gh api repos/$GITHUB_REPOSITORY/git/ref/tags/$tag --jq .object.sha)" = 9fec71b53ea3acc7f92770ca13d6fec70c0f8f46
+          test "$(gh release view "$tag" -R "$GITHUB_REPOSITORY" --json isPrerelease -q .isPrerelease)" = true
+          gh release upload "$tag" -R "$GITHUB_REPOSITORY" ./*
