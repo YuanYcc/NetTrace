@@ -15,7 +15,8 @@ func TestWSLProxyLoopbackRequiresComparableHostProxy(t *testing.T) {
 		want bool
 	}{
 		{"both proxies failed", probe.Result{Name: "env", Loopback: true, TCP: probe.Stage{State: probe.Fail, Code: "proxy_refused"}}, false},
-		{"different config source", probe.Result{Name: "system", Loopback: true, HTTP: direct.HTTP}, false},
+		{"windows system loopback proxy succeeds", probe.Result{Name: "system", Loopback: true, HTTP: direct.HTTP}, true},
+		{"different non-system config source", probe.Result{Name: "git", Loopback: true, HTTP: direct.HTTP}, false},
 		{"non-loopback host", probe.Result{Name: "env", HTTP: direct.HTTP}, false},
 		{"comparable path succeeds", probe.Result{Name: "env", Loopback: true, HTTP: direct.HTTP}, true},
 	} {
@@ -32,4 +33,24 @@ func TestWSLProxyLoopbackRequiresComparableHostProxy(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestIPv6TimeoutTriggersFinding(t *testing.T) {
+	r := model.Report{
+		Environments: []model.Environment{{
+			Kind: "windows",
+			Routes: []probe.Result{{
+				Name: "direct",
+				IPv4: probe.OK,
+				IPv6: "tcp_timeout",
+				HTTP: probe.Stage{State: probe.OK, HTTP: 200},
+			}},
+		}},
+	}
+	for _, find := range Analyze(r) {
+		if find.Code == "ipv6_failed" {
+			return
+		}
+	}
+	t.Fatalf("expected ipv6_failed finding for IPv6 tcp_timeout")
 }

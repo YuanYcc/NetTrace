@@ -8,6 +8,7 @@ import (
 	"net"
 	"net/netip"
 	"slices"
+	"sync/atomic"
 	"time"
 )
 
@@ -70,6 +71,11 @@ func (c Client) lookup(ctx context.Context, t Target) ([]netip.AddrPort, Stage) 
 	return peers, pass(start)
 }
 
+var dialContext = func(ctx context.Context, addr string) (net.Conn, error) {
+	var d net.Dialer
+	return d.DialContext(ctx, "tcp", addr)
+}
+
 // Open at most two addresses per family. The first success carries the request.
 // A small grace period catches a broken second stack without delaying a healthy one.
 func dial(ctx context.Context, peers []netip.AddrPort, r *Result) (net.Conn, error) {
@@ -90,6 +96,7 @@ func dial(ctx context.Context, peers []netip.AddrPort, r *Result) (net.Conn, err
 	}
 	dialctx, stop := context.WithCancel(ctx)
 	defer stop()
+	var graceExpired atomic.Bool
 	pending := 0
 	done := make(chan attempt, 2)
 	for family, group := range groups {
@@ -98,11 +105,10 @@ func dial(ctx context.Context, peers []netip.AddrPort, r *Result) (net.Conn, err
 		}
 		pending++
 		go func() {
-			var d net.Dialer
 			var a attempt
 			a.family = family
 			for _, addr := range group {
-				a.conn, a.err = d.DialContext(dialctx, "tcp", addr)
+				a.conn, a.err = dialContext(dialctx, addr)
 				if a.err == nil || dialctx.Err() != nil {
 					break
 				}
@@ -119,12 +125,19 @@ func dial(ctx context.Context, peers []netip.AddrPort, r *Result) (net.Conn, err
 		if a.err != nil {
 			state = classify("tcp", a.err)
 			if errors.Is(a.err, context.Canceled) {
-				state = Skip
+				if graceExpired.Load() && ctx.Err() == nil {
+					state = "tcp_timeout"
+				} else {
+					state = Skip
+				}
 			}
 			last = a.err
 		} else if first == nil {
 			first = a.conn
-			grace = time.AfterFunc(350*time.Millisecond, stop)
+			grace = time.AfterFunc(500*time.Millisecond, func() {
+				graceExpired.Store(true)
+				stop()
+			})
 		} else {
 			a.conn.Close()
 		}

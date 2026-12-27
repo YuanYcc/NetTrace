@@ -13,6 +13,7 @@ import (
 	"os/signal"
 	"slices"
 	"strings"
+	"sync"
 	"syscall"
 
 	"nettrace/internal/adapter"
@@ -179,13 +180,16 @@ func run(ctx context.Context, args []string, out, errOut io.Writer) int {
 		if j.Service.Trimmed {
 			fmt.Fprintln(errOut, "已移除目标网址中的路径、查询参数和片段。")
 		}
+		var progressMu sync.Mutex
 		result, e = engine.RunWithProgress(ctx, j, wsl.Collect, func(scope string, active bool) {
 			if active {
 				name := "本机"
 				if scope == "wsl" {
 					name = "WSL"
 				}
+				progressMu.Lock()
 				fmt.Fprintf(errOut, "%s已开始观测，请在 %d 秒内回到应用重试连接。\n", name, j.Watch)
+				progressMu.Unlock()
 			}
 		})
 		if e != nil {

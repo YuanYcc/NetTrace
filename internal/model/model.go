@@ -12,7 +12,7 @@ import (
 	"nettrace/internal/probe"
 )
 
-const Version = "0.2.0"
+const Version = "0.2.0-preview.2"
 const Schema = "nettrace.report/v1"
 
 type Request struct {

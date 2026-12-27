@@ -32,11 +32,13 @@
 只想先看看效果可以点右上角的「查看示例」。示例不会检测设备，也不会进入诊断记录。
 
 > [!IMPORTANT]
-> 程序免安装，无需管理员权限。当前版本未做代码签名。请从本仓库下载，可用发行页的 `SHA256SUMS.txt` 核对，不要关闭系统防护。Windows 11 通常已带 [Microsoft Edge WebView2](https://developer.microsoft.com/microsoft-edge/webview2/)。企业网络若禁止直连，开始前选择「诊断选项 → 仅适用代理」。
+> 程序免安装，无需管理员权限。当前版本未做代码签名。请从本仓库下载，可用发行页的 `SHA256SUMS.txt` 核对，不要关闭系统防护。Windows 11 通常已带 [Microsoft Edge WebView2](https://developer.microsoft.com/microsoft-edge/webview2/)。企业网络若禁止直连，开始前直接在首页将路径策略选为「仅适用代理」。
 
 ## 能看出什么
 
-> v0.2.0 源码候选版新增 SOCKS 目标 DNS 分离、WSL 更严格的对照证据、Git 仓库配置范围选择、同服务双记录对照。上方下载链接仍指向 GitHub 已发布稳定版。详见[双记录对照说明](docs/comparison.md)与[更新日志](CHANGELOG.md)、[候选版验证记录](docs/validation-v0.2.0.md)。
+> 试用 [v0.2.0 Preview 2](https://github.com/YuanYcc/NetTrace/releases/tag/v0.2.0-preview.2) 请在该预览页下载，并用同页的 SHA256SUMS.txt 核对文件。上方为稳定版。
+
+> v0.2.0 源码候选版新增 SOCKS 目标 DNS 分离、WSL 更严格的对照证据、Git 仓库配置范围选择、同服务双记录对照。详见[双记录对照说明](docs/comparison.md)与[更新日志](CHANGELOG.md)、[候选版验证记录](docs/validation-v0.2.0.md)。
 
 例如，Windows 访问同一个代理有响应，WSL 在建立 TCP 连接时被拒绝。可以先核对代理监听的地址、端口和 WSL 网络模式，暂时不用改 API 密钥。
 
@@ -100,7 +102,7 @@ Windows 上代理正常，但 WSL 2 中提示连接被拒绝，可能与回环�
 .\cli\nettrace.exe apps
 .\cli\nettrace.exe check --app codex --browser yes --watch 8
 .\cli\nettrace.exe check --app claude --wsl --policy proxy
-.\cli\nettrace.exe check --app git --target github.com --format md --out NetTrace-report.md
+.\cli\nettrace.exe check --app git --target github.com --repo C:\path\to\repo --launch-context terminal --format md --out NetTrace-report.md
 .\cli\nettrace.exe guides --target github.com --topic tls
 .\cli\nettrace.exe check --help
 ```

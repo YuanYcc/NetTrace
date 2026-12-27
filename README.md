@@ -43,7 +43,9 @@ NetTrace helps you identify where those differences come from.
 
 ## Features
 
-> The v0.2.0 source candidate strengthens SOCKS DNS diagnostics and WSL evidence, allows explicit Git repository scope and supports two-record comparison exports. The links above continue to point to the latest published stable release. See [comparison and privacy boundaries](docs/comparison.md) and [changelog](CHANGELOG.md), and [candidate validation](docs/validation-v0.2.0.md).
+> Test [v0.2.0 Preview 2](https://github.com/YuanYcc/NetTrace/releases/tag/v0.2.0-preview.2) separately from the stable downloads above. Verify files against the SHA256SUMS.txt attached to that preview.
+
+> The v0.2.0 source candidate strengthens SOCKS DNS diagnostics and WSL evidence, allows explicit Git repository scope and supports two-record comparison exports. See [comparison and privacy boundaries](docs/comparison.md) and [changelog](CHANGELOG.md), and [candidate validation](docs/validation-v0.2.0.md).
 
 - **Cross-environment diagnostics** — Compare Windows and WSL 2, direct connections and proxies (system proxy, environment variables and application settings).
 - **Connection testing** — Check DNS, TCP, TLS, HTTP and optional WebSocket handshakes.
@@ -222,8 +224,8 @@ to access the CLI.
 # Compare Claude Code across Windows and WSL
 .\cli\nettrace.exe check --app claude --wsl
 
-# Diagnose GitHub connectivity
-.\cli\nettrace.exe check --app git --target github.com
+# Diagnose GitHub connectivity with optional repo scope and launch context
+.\cli\nettrace.exe check --app git --target github.com --repo C:\path\to\repo --launch-context terminal
 
 # Export a Markdown report
 .\cli\nettrace.exe check --app git --format md --out report.md
