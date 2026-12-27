@@ -36,7 +36,9 @@
 
 ## 能看出什么
 
-> v0.2.0 源码候选版新增 SOCKS 目标 DNS 分离、WSL 更严格的对照证据、Git 仓库配置范围选择、同服务双记录对照。上方下载链接仍指向 GitHub 已发布稳定版。详见[双记录对照说明](docs/comparison.md)与[更新日志](CHANGELOG.md)、[候选版验证记录](docs/validation-v0.2.0.md)。
+> 试用 [v0.2.0 Preview 2](https://github.com/YuanYcc/NetTrace/releases/tag/v0.2.0-preview.2) 请在该预览页下载，并用同页的 SHA256SUMS.txt 核对文件。上方为稳定版。
+
+> v0.2.0 源码候选版新增 SOCKS 目标 DNS 分离、WSL 更严格的对照证据、Git 仓库配置范围选择、同服务双记录对照。详见[双记录对照说明](docs/comparison.md)与[更新日志](CHANGELOG.md)、[候选版验证记录](docs/validation-v0.2.0.md)。
 
 例如，Windows 访问同一个代理有响应，WSL 在建立 TCP 连接时被拒绝。可以先核对代理监听的地址、端口和 WSL 网络模式，暂时不用改 API 密钥。
 

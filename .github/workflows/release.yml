@@ -161,7 +161,11 @@ jobs:
         run: |
           set -euo pipefail
           sha256sum --check SHA256SUMS.txt
-          gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest \
+          channel=(--latest)
+          if [[ "$VERSION" == *-* ]]; then
+            channel=(--prerelease --latest=false)
+          fi
+          gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" "${channel[@]}" \
             --title "NetTrace v$VERSION · Windows 应用网络诊断" --notes-file notes.md \
             NetTrace-windows-x64.exe NetTrace-windows-arm64.exe \
             "NetTrace-$VERSION-windows-x64.zip" "NetTrace-$VERSION-windows-arm64.zip" \
