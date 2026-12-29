@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import {
-  Activity, ArrowRight, Check, ChevronDown, ChevronRight, CircleHelp, Globe2, Info as InfoIcon, Laptop,
+  Activity, ArrowRight, Check, ChevronDown, ChevronRight, CircleHelp, Globe2, Info as InfoIcon, Laptop, ListChecks,
   MonitorDot, PanelsTopLeft, SlidersHorizontal, TriangleAlert
 } from 'lucide-react'
 import type { AppID, Info, Input, LaunchContext, Policy, Settings } from './types'
 import { browserLabels, envLabels, launchLabels, policyLabels } from './types'
 import { AppMark, Modal, Selected, Switch } from './common'
 import { Relay } from './Relay'
+import { Plan } from './Plan'
 import { preview } from './bridge'
 import { parse } from './target'
 
@@ -25,6 +26,10 @@ function TargetField({ form, patch, info, error, onHelp }: {
   const [active, setActive] = useState(0)
   const box = useRef<HTMLDivElement>(null)
   const input = useRef<HTMLInputElement>(null)
+  // Keep the hint in the layout while editing. Adding a line on blur can
+  // move the next control between pointerdown and click, losing that click.
+  const trimHint=trimmed?'已移除路径和参数，只检查站点根地址。':
+    parse(form.target)?.trimmed?'将移除路径和参数，只检查站点根地址。':''
   const update = (value: string, clean = false) => {
     const parsed = parse(value)
     setTrimmed(Boolean(clean && parsed?.trimmed))
@@ -75,7 +80,7 @@ function TargetField({ form, patch, info, error, onHelp }: {
         onMouseEnter={()=>setActive(i)} onClick={()=>select(s)}>
         <span>{s}</span>{s===form.target && <Check size={15}/>}</div>)}
     </div>}
-    <div id="target-tip" className={'target-tip '+(error?'error':'')} aria-live="polite">{error || (trimmed?'已移除路径和参数，只检查站点根地址。':'')}</div>
+    <div id="target-tip" className={'target-tip '+(error?'error':'')} aria-live="polite">{error || trimHint}</div>
   </div>
 }
 
@@ -140,6 +145,7 @@ interface NewCheckProps {
 
 export function NewCheck({info,form,update,run,defaultWatch,help,failure,dismiss}: NewCheckProps) {
   const [advanced,setAdvanced] = useState(false)
+  const [plan,setPlan] = useState(false)
   const [error,setError] = useState('')
   const patch = (vals: Partial<Input>) => {
     setError(''); dismiss()
@@ -181,7 +187,12 @@ export function NewCheck({info,form,update,run,defaultWatch,help,failure,dismiss
     <form className="diagnostic-panel" onSubmit={start}>
       <div className="panel-intro">
         <Relay/>
-        <div className="intro-content"><h2>哪个应用连不上？</h2><p>选择应用，确认它要访问的服务。</p></div>
+        <div className="intro-content">
+          <h2>哪个应用连不上？</h2>
+          <button type="button" className="plan-button" onClick={()=>setPlan(true)}>
+            <ListChecks size={17}/>预览诊断计划<ChevronRight size={14}/>
+          </button>
+        </div>
       </div>
       <div className="form-body">
         <div className="app-choices" role="group" aria-label="选择应用">
@@ -246,6 +257,7 @@ export function NewCheck({info,form,update,run,defaultWatch,help,failure,dismiss
         </div>
       </div>
     </form>
+    {plan&&<Plan form={form} info={info} close={()=>setPlan(false)} options={()=>{setPlan(false);setAdvanced(true)}}/>}
     {advanced && <Advanced form={form} save={patch} close={()=>setAdvanced(false)}/>}
   </>
 }

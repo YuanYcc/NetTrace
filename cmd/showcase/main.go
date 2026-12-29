@@ -18,5 +18,7 @@ func main() {
 	info.Distros = []string{"Ubuntu"}
 	md, _ := s.Export("example", "md", false)
 	named, _ := s.Export("example", "md", true)
-	json.NewEncoder(os.Stdout).Encode(map[string]any{"info": info, "item": s.Example(), "md": md, "named": named})
+	brief, _ := s.Export("example", "brief", false)
+	namedBrief, _ := s.Export("example", "brief", true)
+	json.NewEncoder(os.Stdout).Encode(map[string]any{"info": info, "item": s.Example(), "md": md, "named": named, "brief": brief, "namedBrief": namedBrief})
 }

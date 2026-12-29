@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react'
 import {
-  Activity, ArrowRight, BookOpen, Check, ChevronRight, CircleAlert, CirclePlay, Clock3, FileText,
-  Globe2, History as HistoryIcon, KeyRound, Link, LockKeyhole, Monitor, Moon, Network, Radio,
+  Activity, BookOpen, Check, ChevronRight, CircleAlert, CirclePlay, FileText,
+  Globe2, KeyRound, Link, LockKeyhole, Monitor, Moon, Network, Radio,
   Search, ShieldCheck, SlidersHorizontal, Sun, Terminal, Trash2, Wifi, X
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
-import type { Article, Info, Input, Item, Settings, Theme } from './types'
+import type { Article, Info, Input, Settings, Theme } from './types'
 import { initial, topicLabels, envLabels } from './types'
 import { AppMark, Modal, Spinner, Switch } from './common'
 import { PolicyFields } from './NewCheck'
@@ -52,34 +52,6 @@ export function ArticleView({article,close}: {article:Article;close:()=>void}) {
     </div>
     <footer><button className="primary" onClick={close}>读完了</button></footer>
   </Modal>
-}
-
-export function History({items,select,back,example,info}:{
-  items:Item[];select:(i:Item)=>void;back:()=>void;example:()=>void;info:Info
-}) {
-  return <>
-    {items.length===0?
-      <div className="empty card">
-        <span className="empty-symbol"><HistoryIcon size={42} strokeWidth={1.6}/></span>
-        <h2>还没有诊断记录</h2>
-        <p>完成一次诊断后，可以在这里重新查看或导出报告。</p>
-        <div><button className="secondary" onClick={example}><CirclePlay size={16}/>查看示例</button>
-          <button className="primary" onClick={back}>去诊断<ArrowRight size={16}/></button></div>
-      </div> :
-      <div className="card history-list">{items.map(item=>{
-        const r=item.report
-        const finding=r.findings[0]
-        return <button className="history-row" key={item.id} onClick={()=>select(item)}>
-          <AppMark app={r.app}/>
-          <span className="history-meta"><strong>{info.apps.find(a=>a.id===r.app)!.name}</strong><small>{r.target}</small></span>
-          <span className={'history-finding '+finding.level}><span/>{finding.title}</span>
-          <time dateTime={r.created}>{new Date(r.created).toLocaleTimeString('zh-CN',{hour12:false})}</time>
-          <ChevronRight size={17}/>
-        </button>
-      })}</div>
-    }
-    <div className="muted-note"><Clock3 size={15}/>本次会话仅保留最近 12 次诊断，退出后自动清空。需要保留时请先导出。</div>
-  </>
 }
 
 declare const __LICENSE__: string

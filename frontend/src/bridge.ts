@@ -1,6 +1,6 @@
 import type { Comparison, Format, Info, Input, Item } from './types'
 
-declare const __EXAMPLE__: { info: Info; item: Item; md: string; named: string } | null
+declare const __EXAMPLE__: { info: Info; item: Item; md: string; named: string; brief: string; namedBrief: string } | null
 
 interface Session {
   Info(): Promise<Info>
@@ -57,6 +57,7 @@ export const api: Session = {
   ExportComparison: async (a,b,format,reveal,english) => desktop().ExportComparison(a,b,format,reveal,english),
   Export: async (id, format, reveal) => {
     if (!sample) return desktop().Export(id, format, reveal)
+    if (format === 'brief') return reveal ? sample.namedBrief : sample.brief
     if (format === 'md') return reveal ? sample.named : sample.md
     return JSON.stringify({ ...sample.item.report, target: reveal ? sample.item.report.target : undefined }, null, 2)
   },
@@ -74,7 +75,7 @@ export async function save(id: string, format: Format, reveal: boolean, other?:s
   const data = other ? await api.ExportComparison(id,other,format,reveal,english) : await api.Export(id, format, reveal)
   const link = document.createElement('a')
   link.href = URL.createObjectURL(new Blob([data], {type: 'text/plain;charset=utf-8'}))
-  link.download = 'NetTrace-' + (other?'comparison':id === 'example' ? 'example' : 'report') + '.' + format
+  link.download = 'NetTrace-' + (other?'comparison':id === 'example' ? 'example' : 'report') + (format==='brief'?'-brief.md':'.'+format)
   link.click()
   setTimeout(() => URL.revokeObjectURL(link.href), 1000)
   return true

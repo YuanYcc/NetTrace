@@ -10,7 +10,8 @@ import { api, preview } from './bridge'
 import { Fallback, Spinner } from './common'
 import { NewCheck, makeInput } from './NewCheck'
 import { Result, Share, StepHelp } from './Result'
-import { ArticleView, ClearHistory, Guides, Help, History, Preferences, Running } from './Pages'
+import { ArticleView, ClearHistory, Guides, Help, Preferences, Running } from './Pages'
+import { History, initialFilter } from './History'
 import './styles.css'
 
 const titles = {check:'网络诊断',running:'正在诊断',result:'诊断结果',history:'诊断记录',guides:'排查指南',settings:'设置'}
@@ -34,11 +35,14 @@ function App({info}: {info:Info}) {
   const [result,setResult]=useState<Item>()
   const [source,setSource]=useState<'check'|'history'>('check')
   const [items,setItems]=useState<Item[]>([])
+  const [filter,setFilter]=useState(initialFilter)
+  const [compareOnOpen,setCompareOnOpen]=useState(false)
   const [overlay,open]=useState('')
   const [article,setArticle]=useState<Article>()
   const [query,setQuery]=useState('')
   const [toast,setToast]=useState('')
   const [failure,setFailure]=useState('')
+  const [request,setRequest]=useState<Input>()
   const [stopping,setStopping]=useState(false)
   const active=useRef(false)
   const cancelled=useRef(false)
@@ -73,7 +77,8 @@ function App({info}: {info:Info}) {
     catch{notify('本次更改仅在当前窗口生效')}
   }
   const go=(p:Page)=>{if(!active.current){close();setFailure('');setPage(p)}}
-  const show=(item:Item,from:'check'|'history')=>{
+  const show=(item:Item,from:'check'|'history',compare=false)=>{
+    setCompareOnOpen(compare)
     close()
     setSource(from)
     setResult(item)
@@ -84,20 +89,22 @@ function App({info}: {info:Info}) {
   }
   const run=async (input:Input)=>{
     if(active.current)return
+    setToast('')
     active.current=true
     cancelled.current=false
     setStopping(false)
     setFailure('')
+    setRequest(input)
     setPage('running')
     try{
       const item=await api.Check(input)
-      if(!item.report.example)setItems(prev=>[item,...prev].slice(0,12))
+      if(!item.report.example){setItems(prev=>[item,...prev].slice(0,12));setFilter(initialFilter)}
       show(item,'check')
     }catch(e){
       setPage('check')
       if(cancelled.current) notify('诊断已停止')
       else setFailure(typeof e==='string'?e:'本次诊断未能完成，请检查目标地址后重试。')
-    }finally{active.current=false;setStopping(false)}
+    }finally{active.current=false;setRequest(undefined);setStopping(false)}
   }
   const cancel=async()=>{
     cancelled.current=true
@@ -106,7 +113,7 @@ function App({info}: {info:Info}) {
   }
   const clear=async()=>{
     try{
-      await api.Clear();setItems([]);setResult(undefined)
+      await api.Clear();setItems([]);setResult(undefined);setFilter(initialFilter)
       update(makeInput(info,settings))
       close();notify('诊断记录已清空')
     }catch{notify('清空失败，请重试。')}
@@ -173,9 +180,9 @@ function App({info}: {info:Info}) {
           <button type="button" className="below-note" onClick={()=>open('privacy')}><LockKeyhole size={14}/>
             {preview?'网页只展示预设示例。实际诊断请使用 Windows 桌面版。':'只读检查网络设置，未经你操作不会发送或保存报告。'}</button>
         </>}
-        {page==='running'&&<Running input={form} info={info} cancel={cancel} stopping={stopping}/>}
-        {page==='result'&&result&&<Result item={result} items={items} choose={chooseComparison} info={info} guide={read} share={()=>open('share')} again={again}/>}
-        {page==='history'&&<History info={info} items={items} select={i=>show(i,'history')} back={()=>go('check')} example={example}/>}
+        {page==='running'&&request&&<Running input={request} info={info} cancel={cancel} stopping={stopping}/>}
+        {page==='result'&&result&&<Result key={result.id} compareOnOpen={compareOnOpen} item={result} items={items} choose={chooseComparison} info={info} guide={read} share={()=>open('share')} again={again}/>}
+        {page==='history'&&<History info={info} items={items} filter={filter} update={setFilter} select={(i,compare)=>show(i,'history',compare)} back={()=>go('check')} example={example}/>}
         {page==='guides'&&<Guides info={info} read={read} query={query} setQuery={setQuery}/>}
         {page==='settings'&&<Preferences info={info} settings={settings} change={change} privacy={()=>open('privacy')}/>}
       </div>

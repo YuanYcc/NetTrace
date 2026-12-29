@@ -39,12 +39,15 @@ export interface Report {
   watch: number; environments: Environment[]; findings: Finding[]; example?: boolean; launchContext?: LaunchContext
 }
 export interface Item { id: string; report: Report }
-export interface ComparisonRow { key:string; label:string; a:string; b:string; different:boolean; measured:boolean }
+export interface ComparisonRow { key:string; label:string; a:string; b:string; different:boolean; measured:boolean; paired:boolean }
 export interface Comparison {rows:ComparisonRow[]; firstProbeDifference?:string; nextCheck?:string}
 export const launchLabels: Record<LaunchContext,string> = {unknown:'未说明',standalone_terminal:'独立终端 (Standalone terminal)',integrated_terminal:'集成终端 (Integrated terminal)',desktop:'桌面应用 (Desktop application)',extension:'编辑器扩展 (Editor extension)',other:'其他 (Other)'}
+export function launchSummary(context:LaunchContext='unknown') {
+  return launchLabels[context].split(' (')[0]
+}
 export const gitContextLabels: Record<string,string> = {repository:'已选仓库配置（不保存路径）',process:'NetTrace 启动目录（可能不是出问题的仓库）',unavailable:'目录或 Git 配置无法确认'}
 export const environmentErrorLabels: Record<string,string> = {no_proxy:'没有适用的代理，未发出请求',wsl_unavailable:'未取得 WSL 诊断结果',wsl_bundle_missing:'缺少 WSL 诊断助手，请使用完整版',wsl_distro_unavailable:'无法找到所选 WSL 2 发行版',wsl_launch_failed:'WSL 助手未能启动',wsl_timeout:'WSL 诊断超时',wsl_response_invalid:'WSL 助手返回无效结果'}
-export type Format = 'md' | 'json'
+export type Format = 'md' | 'json' | 'brief'
 export type Page = 'check' | 'history' | 'guides' | 'settings' | 'result' | 'running'
 export interface Settings { theme: Theme; timeout: number; watch: number; policy: Policy }
 export const initial: Settings = {theme:'light',timeout:6,watch:8,policy:'compare'}

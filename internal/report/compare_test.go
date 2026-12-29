@@ -30,7 +30,7 @@ func TestCompareStableCodesNotLatency(t *testing.T) {
 			t.Fatal("latency was treated as failure difference")
 		}
 		if strings.HasSuffix(row.Key, "/tls") {
-			matched = row.Different && strings.Contains(row.A, "tls_untrusted") && strings.Contains(row.B, "tls_hostname")
+			matched = row.Paired && row.Different && strings.Contains(row.A, "tls_untrusted") && strings.Contains(row.B, "tls_hostname")
 		}
 	}
 	if !matched {
@@ -40,6 +40,11 @@ func TestCompareStableCodesNotLatency(t *testing.T) {
 	r, e := Compare(a, b, false)
 	if e != nil || r.FirstProbeDifference != "" {
 		t.Fatal("a skipped test was described as paired evidence")
+	}
+	for _, row := range r.Rows {
+		if strings.HasSuffix(row.Key, "/tls") && (row.Paired || !row.Measured) {
+			t.Fatal("one-sided measurement must not count as a paired test")
+		}
 	}
 }
 
@@ -115,5 +120,30 @@ func TestCompareSOCKSResolutionMode(t *testing.T) {
 	c, e = Compare(a, b, true)
 	if e != nil || !strings.HasSuffix(c.FirstProbeDifference, "Target DNS") {
 		t.Fatal("missing paired DNS evidence", c, e)
+	}
+}
+
+func TestConfigurationRejectionIsNotAPairedHandshake(t *testing.T) {
+	a := record("desktop", "tls_failed", 0)
+	b := record("desktop", "tls_failed", 0)
+	for _, r := range []*model.Report{&a, &b} {
+		r.Environments[0].Routes = []probe.Result{{Name: "env"}}
+	}
+	a.Environments[0].Routes[0].Proxy = probe.Stage{State: probe.Fail, Code: "proxy_config"}
+	b.Environments[0].Routes[0].Proxy = probe.Stage{State: probe.OK, HTTP: 200}
+	for _, en := range []bool{true, false} {
+		result, err := Compare(a, b, en)
+		if err != nil || result.FirstProbeDifference != "" {
+			t.Fatalf("preflight was treated as handshake evidence: %+v, %v", result, err)
+		}
+		found := false
+		for _, row := range result.Rows {
+			if strings.HasSuffix(row.Key, "/proxy") && strings.Contains(row.A, "proxy_config") {
+				found = row.Different && row.Measured && !row.Paired
+			}
+		}
+		if !found {
+			t.Fatal("a preflight error should remain visible as a one-sided difference")
+		}
 	}
 }

@@ -39,7 +39,10 @@ try {
   await shot('start')
   await page.getByRole('button', { name: '查看示例' }).click()
   await page.waitForSelector('.example-banner')
-  await page.setViewportSize({ width: 1152, height: 880 })
+  await page.setViewportSize({ width: 1152, height: 906 })
+  await page.getByRole('button', { name: '耗时' }).click()
+  await page.mouse.move(0, 0)
+  await page.locator('.stage-detail').filter({ hasText: 'proxy_refused' }).waitFor()
   await shot('example')
 } finally {
   await browser.close()

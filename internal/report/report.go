@@ -19,10 +19,12 @@ func Render(r model.Report, format string, reveal bool) (string, error) {
 	case "json":
 		raw, e := json.MarshalIndent(r, "", "  ")
 		return string(raw) + "\n", e
+	case "brief":
+		return brief(r), nil
 	case "md", "text":
 		return markdown(r, format == "text"), nil
 	default:
-		return "", errors.New("报告格式必须为 text、md 或 json")
+		return "", errors.New("报告格式必须为 text、md、brief 或 json")
 	}
 }
 

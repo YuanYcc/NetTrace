@@ -23,6 +23,7 @@ type ComparisonRow struct {
 	B         string `json:"b"`
 	Different bool   `json:"different"`
 	Measured  bool   `json:"measured"`
+	Paired    bool   `json:"paired"` // Both measured this probe step.
 }
 type Comparison struct {
 	Rows                 []ComparisonRow `json:"rows"`
@@ -174,7 +175,9 @@ func facts(r model.Report, en bool) []fact {
 				if s.HTTP != 0 {
 					v += fmt.Sprintf(" · %d", s.HTTP)
 				}
-				out = append(out, fact{key: key + field.k, label: label + field.label, value: v, measured: s.State != probe.Skip, stage: field.k})
+				// A preflight configuration rejection made no handshake attempt.
+				measured := s.Code != "proxy_config" && (s.State == probe.OK || s.State == probe.Fail || s.State == probe.Notice)
+				out = append(out, fact{key: key + field.k, label: label + field.label, value: v, measured: measured, stage: field.k})
 			}
 			if route.IPv4 != "" || route.IPv6 != "" {
 				add(key+"ipv4", label+"IPv4", route.IPv4)
@@ -251,9 +254,10 @@ func Compare(a, b model.Report, en bool) (Comparison, error) {
 			y.value = lang(en, "无记录", "Not recorded")
 		}
 		different := !hasA || !hasB || x.value != y.value
-		measured := ((hasA && x.measured) || (hasB && y.measured))
-		out.Rows = append(out.Rows, ComparisonRow{Key: k, Label: label, A: x.value, B: y.value, Different: different, Measured: measured})
-		if out.FirstProbeDifference == "" && hasA && hasB && different && x.measured && y.measured {
+		measured := x.measured || y.measured
+		paired := x.measured && y.measured
+		out.Rows = append(out.Rows, ComparisonRow{Key: k, Label: label, A: x.value, B: y.value, Different: different, Measured: measured, Paired: paired})
+		if out.FirstProbeDifference == "" && different && paired {
 			out.FirstProbeDifference = label
 			out.NextCheck = nextCheck(x.stage, en)
 		}

@@ -8,6 +8,23 @@ Run two checks against the same normalized origin. You can repeat the same app o
 
 The ordinary export still includes one selected record. Expand the comparison panel, select the other record and export the pair explicitly. Both target addresses are hidden by default. Select English for Markdown or English labels in the JSON comparison (original record wording is unchanged). NetTrace does not upload either report. Its main interface and ordinary single-record report remain principally Chinese.
 
+## 源码版筛选与导出 / Filters and sharing in source builds
+
+「诊断记录」中的「可对照」会列出有同一源站记录的诊断。源站由协议、主机及端口共同确定。点击「对照」后，A 为所选记录，B 默认为同一服务的另一条最新记录，可从下拉列表更换。搜索词和筛选选项只在内存中保留，清空记录或完成新诊断时一并重置。
+
+- 「仅差异」保留所有不同的项目，包括单侧缺失的记录、设置和用户自述。
+- 「双方实测」保留两边都实际测过的探针步骤，包含相同和不同的结果。跳过、缺失和不适用的步骤不会出现。代理配置无效（`proxy_config`）时未发起握手，该项也不进入双方实测。筛选只改变界面，导出仍包含完整对照。
+- 单份报告可选「英文摘要」或命令行 `--format brief`，以 Markdown 列出匿名响应、首个失败步骤、进程观测状态和线索代码。示例会明确标注模拟数据。
+
+Choose **可对照** in session history to find runs that share a normalized origin (scheme, host and port). Select **对照** to open record A with the latest other matching record B. You can change B in the dropdown. The in-memory search resets after a new run or when you clear history.
+
+| Filter | Meaning | JSON field in `comparison.rows` |
+| --- | --- | --- |
+| 仅差异 | Different facts, including missing data and self-reported settings | `different` |
+| 双方实测 | Probe steps measured on both sides, including matching results | `paired` |
+
+The existing `measured` flag means at least one side measured that probe step. A skipped or missing step on either side excludes a row from the paired view. A configuration error such as `proxy_config` prevents a proxy handshake, so that row is also excluded. Filters never remove rows from exports. The English support brief is a separate, single-record Markdown export available through **英文摘要** or `--format brief`. Preview the content before sharing it.
+
 ## Git repository context
 
 The optional repository folder in the Git form corresponds to CLI argument `--repo <absolute-local-folder>`. This is a lookup from that directory using Git's normal applicable configuration precedence, limited to the existing read-only proxy and trust settings. It does not establish which settings are in use by an already-running application's subprocess. A failed lookup is recorded as unavailable; the selected directory is not sent to WSL, saved to history or included in reports. Without a selection, the Git configuration lookup uses NetTrace's own working directory.
