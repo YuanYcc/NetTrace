@@ -43,7 +43,7 @@ const help = `NetTrace · 应用网络对照诊断
 check 默认比较直连和适用代理，会向指定服务发送匿名 HEAD /。
 只检查你有权访问的服务。不会发送登录信息，不跟随跳转。
 SOCKS5 探针按本地 DNS 解析目标，SOCKS5H 把域名交给代理；应用实际语义可能不同。
-文本、Markdown 和 JSON 都默认隐藏目标地址。`
+所有报告默认隐藏目标地址。使用 --format brief 导出英文 Markdown 求助摘要。`
 
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -103,7 +103,7 @@ func run(ctx context.Context, args []string, out, errOut io.Writer) int {
 		f.StringVar(&r.LaunchContext, "launch-context", "", "应用启动方式（自述）：standalone_terminal | integrated_terminal | desktop | extension | other")
 	}
 	if command != "guides" {
-		f.StringVar(&format, "format", "text", "text | md | json")
+		f.StringVar(&format, "format", "text", "text | md | brief (英文 Markdown 摘要) | json")
 		f.StringVar(&file, "out", "", "写入新文件，拒绝覆盖已有文件")
 		f.BoolVar(&showHost, "show-host", false, "在报告中显示目标源站及端口")
 	}
@@ -144,7 +144,7 @@ func run(ctx context.Context, args []string, out, errOut io.Writer) int {
 		}
 		return 0
 	}
-	if !slices.Contains([]string{"text", "md", "json"}, format) {
+	if !slices.Contains([]string{"text", "md", "brief", "json"}, format) {
 		return fail(errors.New("无效的报告格式"))
 	}
 	var result model.Report

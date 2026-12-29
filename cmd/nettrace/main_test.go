@@ -23,7 +23,7 @@ func TestCLIPrivacy(t *testing.T) {
 		w.WriteHeader(302)
 	}))
 	defer server.Close()
-	for _, format := range []string{"text", "md", "json"} {
+	for _, format := range []string{"text", "md", "brief", "json"} {
 		var b, stderr bytes.Buffer
 		code := run(context.Background(), []string{"check", "--policy", "direct", "--target", server.URL + "/personal?token=private#name", "--format", format}, &b, &stderr)
 		if code != 0 {

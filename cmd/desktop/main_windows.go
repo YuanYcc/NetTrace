@@ -34,6 +34,10 @@ func (n *Native) Save(id, format string, reveal bool) (bool, error) {
 	if id == "example" {
 		name = "NetTrace-example"
 	}
+	if format == "brief" {
+		format = "md"
+		name += "-brief"
+	}
 	return n.saveFile(data, format, name)
 }
 

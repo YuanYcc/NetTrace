@@ -51,9 +51,14 @@ func TestSession(t *testing.T) {
 	if txt, e := s.Export(last, "json", true); e != nil || !strings.Contains(txt, url.URL) {
 		t.Fatal(e)
 	}
+	if txt, e := s.Export(last, "brief", false); e != nil || !strings.Contains(txt, "204 (ok)") || strings.Contains(txt, url.URL) {
+		t.Fatal("invalid redacted support brief", e)
+	}
 	s.Clear()
-	if _, e := s.Export(last, "md", false); e == nil {
-		t.Fatal("history not cleared")
+	for _, format := range []string{"md", "brief", "json"} {
+		if _, e := s.Export(last, format, false); e == nil {
+			t.Fatal("history not cleared", format)
+		}
 	}
 }
 
