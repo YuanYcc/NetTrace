@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Preview the selected diagnostic plan locally and display the submitted options during a run.
+- Inspect route stages, SOCKS target DNS and relative timing in the result matrix.
+- Search and filter this session, open a same-origin comparison from history and filter measured steps. Comparison JSON adds `paired` for steps measured in both records.
+- Export a short English Markdown support brief from the desktop or with `--format brief`. Existing reports retain their defaults.
+
 ## v0.2.0-preview.2 (in progress)
 
 - Restore `wsl_proxy_loopback` detection when Windows uses a succeeding loopback WinINET system proxy.

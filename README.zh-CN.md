@@ -22,6 +22,15 @@
 
 ![NetTrace 首页，可以选择 Codex、Claude Code、Git 或自定义服务](docs/images/start.png)
 
+## 源码版新增功能
+
+- **开始前核对请求。** 选择应用和目标后，点「预览诊断计划」，确认直连或代理、WSL、WebSocket 和进程观测范围。打开预览不会发起诊断。
+- **点选路径里的每一步。** 「查看示例 → 连接路径对照 → 耗时」会显示 Windows 和 WSL 的模拟结果。选中 WSL 的 TCP 失败格，查看代理连接被拒绝的说明、代码和本地攻略。
+- **找出两次诊断的差异。** 在「诊断记录」搜索应用、域名或线索代码，点「对照」查看同一服务的另一份报告。「仅差异」包含所有变化，「双方实测」只显示两次都测过的探针步骤。
+- **向开发者求助。** 在单份报告里选「导出报告 → 英文摘要」，检查内容后复制或保存为 Markdown。目标地址默认隐藏。
+
+以上功能需从当前分支构建。已发布版本的下载链接保持不变。
+
 ## 第一次用
 
 1. **下载后双击打开。** 大多数 Intel 和 AMD 电脑选 x64。骁龙等 Windows on Arm 电脑选 ARM64。不确定时看 Windows「设置 → 系统 → 系统信息 → 系统类型」。
@@ -45,7 +54,7 @@
 <details>
 <summary>展开查看内置的模拟报告</summary>
 
-![明确标注模拟数据的报告，展示 Windows 与 WSL 2 的连接差异](docs/images/example.png)
+![模拟报告的耗时视图，选中的 WSL 2 代理 TCP 步骤在 2 毫秒后收到拒绝](docs/images/example.png)
 
 </details>
 
@@ -110,6 +119,8 @@ Windows 上代理正常，但 WSL 2 中提示连接被拒绝，可能与回环�
 Linux 或 WSL 内使用对应架构的 `tar.gz`，将上面命令里的程序名换成 `./nettrace`。`--wsl` 和 `--distro` 只用于 Windows 版。Git 适配 HTTP(S)，SSH 不在本版范围内。
 
 `check` 返回 `0` 表示至少一条路径收到 HTTP 响应，包括网站的 4xx 或 5xx。`1` 表示没有这样的响应，`2` 为参数或文件错误，`130` 表示中断。可用 `--format json` 检查各步骤，`--show-host` 显式包含目标源站。
+
+用源码版试读英文摘要，可在仓库根目录执行 `go run ./cmd/nettrace example --format brief`。示例不访问网络。`check` 和 `selftest` 也支持 `--format brief`。
 
 ## 从源码构建
 

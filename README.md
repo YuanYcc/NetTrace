@@ -41,6 +41,15 @@ NetTrace helps you identify where those differences come from.
 
 ![NetTrace desktop interface](docs/images/start.png)
 
+## New in the source build
+
+- **Preview a run** to review the target, route policy, WSL, WebSocket and observation settings before any checks start.
+- **Open the [example report](#example-diagnosis)** with 查看示例. Switch between status and timing, then select a cell for its explanation, code and offline guide.
+- **Search this session** by app, service or finding code. Compare two runs of the same origin and narrow the table to changed facts or steps measured in both runs.
+- **Share an English support brief** from the single-report export dialog. The Markdown attachment hides the target by default. Try `go run ./cmd/nettrace example --format brief` offline from the repository root.
+
+Build this branch to try these changes. The release downloads above are unchanged.
+
 ## Features
 
 > Test [v0.2.0 Preview 2](https://github.com/YuanYcc/NetTrace/releases/tag/v0.2.0-preview.2) separately from the stable downloads above. Verify files against the SHA256SUMS.txt attached to that preview.
@@ -79,20 +88,25 @@ Windows 11 normally includes the required Microsoft Edge WebView2 runtime.
 > [!IMPORTANT]
 > The current build is not code-signed, so Windows SmartScreen may warn on first launch. Download only from this repository and verify your download against `SHA256SUMS.txt` on the release page. Do not disable system protection.
 
-> The desktop UI and ordinary single-record reports remain primarily Simplified Chinese. English documentation and optional English two-record Markdown exports are available with the v0.2.0 candidate.
+> The desktop UI and full single-record reports are primarily in Simplified Chinese. The source build offers an English single-run brief and English two-record Markdown exports.
 
 ### Quick interface reference
 
 | Chinese | English |
 | --- | --- |
 | 网络诊断 | Network diagnostics |
+| 预览诊断计划 | Preview this run |
 | 目标服务 | Target service |
 | 浏览器能打开吗？ | Can your browser connect? |
 | 对照 WSL 2 | Compare with WSL 2 |
 | 诊断选项 | Diagnostic options |
 | 开始诊断 | Start diagnostics |
 | 查看示例 | View example |
+| 状态 / 耗时 | Status / Timing |
+| 诊断记录 | Session history |
+| 仅差异 / 双方实测 | Changed facts / Steps measured in both runs |
 | 导出报告 | Export report |
+| 英文摘要 | English support brief |
 | 排查指南 | Troubleshooting guides |
 
 ## Example diagnosis
@@ -112,9 +126,9 @@ The proxy is listening on the Windows loopback interface.
 Under WSL 2 NAT networking, the same localhost address may refer
 to a different environment.
 
-![Example diagnostic report](docs/images/example.png)
+![Simulated timing view with the selected WSL proxy TCP step showing a refusal after 2 ms](docs/images/example.png)
 
-*This screenshot uses simulated diagnostic data.*
+*This screenshot uses simulated diagnostic data. The bars scale to the longest recorded step in this run. A short failed connection is still a failure.*
 
 ## FAQ
 
